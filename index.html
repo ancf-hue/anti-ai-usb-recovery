@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="анти-ии · восстановление данных с флешки: carving по сигнатурам + имена fat16/32/exfat/ntfs, lznt1, zip64, sha-256, из usb или образа .img. бесплатно, офлайн, без нейросетей.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; frame-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="favicon.ico" sizes="any">
+<title>анти-ии · восстановление данных с флешки</title>
+<style>
+:root{--bg:#0b1220;--card:#111c33;--line:#22314f;--text:#e6edf7;--muted:#8ea3c2;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--acc:#38bdf8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 50% -10%,#1b2a4a,#0b1220);color:var(--text);min-height:100vh;line-height:1.55}
+header{padding:20px 16px;text-align:center;border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center;gap:10px}.logo b{color:var(--acc)}.logo img{width:30px;height:30px;border-radius:6px}
+main{max-width:1120px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:clamp(1.5rem,4vw,2.3rem);text-align:center;margin-bottom:8px}
+.sub{text-align:center;color:var(--muted);margin-bottom:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
+.card h2{font-size:1.12rem;margin-bottom:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{background:var(--acc);color:#04212f;border:0;padding:12px 18px;border-radius:10px;font-weight:700;font-size:.95rem;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.1)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.sec{background:#1f2f4d;color:var(--text)}button.danger{background:var(--err);color:#fff}button.mini{padding:6px 10px;font-size:.8rem;border-radius:8px}
+.filebtn{background:#1f2f4d;color:var(--text);padding:12px 18px;border-radius:10px;font-weight:700;font-size:.95rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kv{background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.85rem}
+.kv span{display:block;color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}.kv b{font-weight:600;word-break:break-all}
+#log{background:#070f1f;border:1px solid var(--line);border-radius:10px;padding:12px;height:220px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;white-space:pre-wrap}
+.log-ok{color:var(--ok)}.log-warn{color:var(--warn)}.log-err{color:var(--err)}.log-info{color:var(--muted)}
+.progress{height:10px;background:#0d1730;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:10px 0 4px}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .2s}
+#progText{font-size:.8rem;color:var(--muted);min-height:1.2em;margin-bottom:10px}
+.note{font-size:.82rem;color:var(--muted);margin-top:8px}
+.warnbox{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.4);border-radius:10px;padding:10px 12px;font-size:.83rem;color:#fcd34d;margin-top:10px}
+.okbox{background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.35);border-radius:10px;padding:10px 12px;font-size:.83rem;color:#86efac;margin-top:10px}
+input[type=number],input[type=text],select{background:#0d1730;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px 10px;font-size:.9rem}
+input[type=number]{width:100px}input[type=text]{min-width:180px}
+label{font-size:.85rem;color:var(--muted);display:flex;gap:6px;align-items:center}
+input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700}
+.b-ok{background:rgba(34,197,94,.15);color:var(--ok);border:1px solid rgba(34,197,94,.4)}
+.b-warn{background:rgba(245,158,11,.15);color:var(--warn);border:1px solid rgba(245,158,11,.4)}
+.b-err{background:rgba(239,68,68,.15);color:var(--err);border:1px solid rgba(239,68,68,.4)}
+.b-info{background:rgba(56,189,248,.15);color:var(--acc);border:1px solid rgba(56,189,248,.4)}
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.rc{background:#0d1730;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:.78rem;display:flex;flex-direction:column;gap:6px}
+.rc .th{height:110px;border-radius:8px;background:#070f1f;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:2rem}
+.rc .th img{width:100%;height:100%;object-fit:cover}
+.rc .nm{font-weight:700;word-break:break-all;line-height:1.3}.rc .mt{color:var(--muted)}.rc .bt{display:flex;gap:6px;margin-top:auto}
+.support{text-align:center}.support h2{justify-content:center}.support .row{justify-content:center}.support p{margin-bottom:10px}
+.phone{font-size:1.15rem}.phone b{color:var(--acc);letter-spacing:1px;font-size:1.3rem}
+#preview{position:fixed;inset:0;background:rgba(4,10,22,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#preview.open{display:flex}
+.pv{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:92vw;max-height:92vh;padding:14px;display:flex;flex-direction:column;gap:10px}
+.pv .hd{display:flex;justify-content:space-between;gap:14px;align-items:center;font-size:.85rem}
+#pvBody{overflow:auto;display:flex;align-items:center;justify-content:center}
+#pvBody img,#pvBody video{max-width:86vw;max-height:74vh;border-radius:8px}
+#pvBody iframe{width:86vw;height:74vh;border:0;border-radius:8px;background:#fff}
+#pvBody audio{width:70vw}
+#pvBody pre{max-width:86vw;max-height:74vh;overflow:auto;background:#070f1f;border:1px solid var(--line);border-radius:8px;padding:12px;font-family:ui-monospace,Consolas,monospace;font-size:.75rem;white-space:pre;text-align:left}
+#wizOut{border-radius:10px;padding:10px 12px;font-size:.85rem;margin-top:10px;border:1px solid var(--line);background:#0d1730}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding:20px;border-top:1px solid var(--line)}
+a{color:var(--acc)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="logo"><img src="favicon.ico" alt="логотип анти-ии" width="30" height="30" onerror="this.style.display='none'"> анти-<b>ии</b> · восстановление данных с флешки</div></header>
+<main>
+<h1>восстановление удалённых файлов</h1>
+<p class="sub">carving по сигнатурам + имена fat16/32/exfat/ntfs · lznt1 · zip64 · sha-256 · из usb или образа .img · всё локально, без нейросетей и серверов</p>
+
+<div class="card">
+  <h2>0. шансы восстановления <span class="badge b-ok">🔒 только чтение — запись на флешку невозможна</span></h2>
+  <div class="row"><label>что случилось?
+    <select id="wizSel">
+      <option value="del">случайно удалил(а) файлы</option>
+      <option value="quick">быстрое форматирование / раздел стал RAW</option>
+      <option value="full">полное форматирование windows</option>
+      <option value="over">поверх записали новые файлы</option>
+      <option value="trim">ssd / внешний диск с trim</option>
+      <option value="crypt">флешка была зашифрована</option>
+      <option value="dead">флешка не определяется / щёлкает / греется</option>
+      <option value="unknown">не знаю</option>
+    </select></label></div>
+  <div id="wizOut"></div>
+</div>
+
+<div class="card">
+  <h2>1. источник данных</h2>
+  <div class="row">
+    <button id="btnConnect">🔌 usb-флешка (webusb)</button>
+    <button id="btnReconnect" class="sec" disabled>↻ переподключить</button>
+    <button id="btnDisconnect" class="sec" disabled>отключить</button>
+    <label class="filebtn">📂 открыть образ .img<input type="file" id="fileImg" accept=".img,.dd,.bin,.raw,.iso" hidden></label>
+  </div>
+  <div class="row" id="lunRow" hidden><label>логический диск: <select id="lunSelect"></select></label></div>
+  <div id="srcInfo" class="grid"></div>
+  <div class="row" id="partRow" hidden><label>раздел для имён: <select id="partSelect"></select></label></div>
+  <div class="row"><button id="btnImage" class="sec" disabled>💾 снять полный образ в файл (сначала это!)</button></div>
+  <p class="note">webusb: chrome/edge/opera, https или localhost; на windows нужен WinUSB через <a href="https://zadig.akeo.ie/" target="_blank" rel="noopener">Zadig</a>. надёжнее: снимите образ любой утилитой (ddrescue, HDD Raw Copy, Win32 Disk Imager) и откройте его здесь — работает в любом браузере офлайн, без драйверов. сбойные секторы попадают в карту бэдов (в отчёте).</p>
+  <div class="warnbox">⚠️ ничего не записывайте на флешку до восстановления. каждый новый файл может перезаписать удалённые данные навсегда.</div>
+</div>
+
+<div class="card">
+  <h2>2. поиск файлов</h2>
+  <div class="row">
+    <label>старт, МБ <input type="number" id="carveStart" value="0" min="0"></label>
+    <label>конец, МБ (0 = весь) <input type="number" id="carveEnd" value="0" min="0"></label>
+    <label>лимит файла <select id="capSel"><option value="16">16 МБ</option><option value="64" selected>64 МБ</option><option value="256">256 МБ</option><option value="1024">1 ГБ</option></select></label>
+    <label>макс. файлов <input type="number" id="maxFiles" value="20000" min="100" max="200000" step="100"></label>
+  </div>
+  <div class="row">
+    <button id="btnCarve" disabled>🔎 найти по сигнатурам (даже после быстрого форматирования)</button>
+    <button id="btnNamed" class="sec" disabled>📁 восстановить с именами (fat/exfat/ntfs)</button>
+    <label><input type="checkbox" id="showLive"> показывать и существующие</label>
+    <label><input type="checkbox" id="deepScan"> глубокий просмотр каталогов</label>
+    <button id="btnCancel" class="danger" hidden>⏹ отменить</button>
+  </div>
+  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar"></i></div>
+  <div id="progText"></div>
+  <p class="note">сигнатуры: jpg png gif bmp webp heic tiff/cr2 · pdf zip docx xlsx pptx odt ods odp epub apk jar · doc xls ppt rtf · 7z rar sqlite · mp3 mp4 mov m4a 3gp mkv/webm wav avi ogg. имена: fat16/32/exfat/ntfs — русские длинные имена, точное имя удалённых fat-файлов, фрагментированные по цепочкам, сжатые ntfs (lznt1), даты, проверка перезаписи.</p>
+  <div class="okbox">✅ удаление и быстрое форматирование обычно не стирают байты — carving их находит.<br>❌ полное форматирование с занулением, trim, перезапись и шифрование без ключа не восстановит никто. фрагментированные файлы по сигнатурам берутся непрерывным куском; по именам (fat/exfat/ntfs) — по цепочкам кластеров.</div>
+</div>
+
+<div class="card">
+  <h2>3. найденные файлы</h2>
+  <div class="row">
+    <span id="resStat" class="note" style="margin:0">пока пусто</span>
+    <input type="text" id="search" placeholder="поиск по имени…" aria-label="поиск по имени">
+    <label>тип <select id="typeFilter"><option value="">все</option></select></label>
+    <label>сортировка <select id="sortSel"><option value="off">по смещению</option><option value="name">по имени</option><option value="size">по размеру ↓</option><option value="type">по типу</option></select></label>
+  </div>
+  <div class="row">
+    <button id="btnZip" class="sec" disabled>📦 скачать всё одним zip (zip64)</button>
+    <button id="btnReport" class="sec" disabled>📄 отчёт txt/json + карта бэдов</button>
+    <button id="btnClearRes" class="sec" disabled>очистить</button>
+  </div>
+  <div id="results"></div>
+  <div class="row" id="moreRow" hidden style="justify-content:center;margin-top:12px"><button id="btnMore" class="sec">показать ещё 300</button></div>
+</div>
+
+<div class="card">
+  <h2>журнал</h2>
+  <div id="log" role="log" aria-live="polite"></div>
+  <div class="row" style="margin-top:10px"><button id="btnSaveLog" class="sec">💾 сохранить лог</button><button id="btnSelfTest" class="sec">🧪 самотест парсеров</button><button id="btnClearLog" class="sec">очистить</button></div>
+</div>
+
+<div class="card support">
+  <h2>🤝 поддержать проект 💙</h2>
+  <p>приложение бесплатное. было и останется.</p>
+  <p>если проект помог вам или вашим близким — можете поддержать разработку добровольным переводом.</p>
+  <p class="phone">📱 перевод по номеру телефона: <b>8-920-227-56-76</b></p>
+  <div class="row"><button id="btnCopy" class="sec">📋 копировать номер</button></div>
+  <p class="note">✅ деньги придут мгновенно. без комиссии. безопасно.</p>
+  <p>❤️ спасибо за поддержку!</p>
+  <p>🌟 👉 <a href="https://ancf-hue.github.io/" target="_blank" rel="noopener">https://ancf-hue.github.io/</a> — каталог бесплатных офлайн-приложений Anti-AI Shield.</p>
+</div>
+</main>
+<footer>социальный проект «анти-ии» · 2026 · данные не покидают ваш компьютер · <a href="https://ancf-hue.github.io/">каталог anti-ai shield</a></footer>
+<div id="preview" role="dialog" aria-modal="true"><div class="pv"><div class="hd"><b id="pvTitle"></b><button id="pvClose" class="mini sec">✕ закрыть</button></div><div id="pvBody"></div></div></div>
+<noscript><p style="text-align:center;color:#f59e0b">нужен javascript.</p></noscript>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const S={dev:null,iface:null,epIn:null,epOut:null,pktIn:64,lun:0,maxLun:0,blocks:0,bs:512,busy:false,cancel:false,tag:1,bad:0};
+let src=null,parts=[],results=[],savedDevs=0,resIdx=0,maxFiles=20000,totSize=0,shown=300,badRanges=[];
+const dedup=new Map(),extSet=new Set(),logLines=[];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const dec=new TextDecoder();let dec866;try{dec866=new TextDecoder('ibm866');}catch(e){dec866=dec;}
+const stamp=()=>new Date().toISOString().replace(/[:T]/g,'-').slice(0,19);
+const le16=(u,o)=>u[o]|(u[o+1]<<8);
+const be16=(u,o)=>(u[o]<<8)|u[o+1];
+const le32=(u,o)=>(u[o]|(u[o+1]<<8)|(u[o+2]<<16)|(u[o+3]<<24))>>>0;
+const be32=(u,o)=>((u[o]<<24)|(u[o+1]<<16)|(u[o+2]<<8)|u[o+3])>>>0;
+const le64=(u,o)=>Number(new DataView(u.buffer,u.byteOffset+o,8).getBigUint64(0,true));
+const str=(u,o,n)=>{let s='';for(let i=0;i<n&&o+i<u.length;i++)s+=String.fromCharCode(u[o+i]);return s;};
+const concat=a=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);let p=0;for(const x of a){o.set(x,p);p+=x.length;}return o;};
+const fmtSize=b=>b>=1073741824?(b/1073741824).toFixed(2)+' ГБ':b>=1048576?(b/1048576).toFixed(1)+' МБ':b>=1024?(b/1024).toFixed(1)+' КБ':Math.round(b)+' Б';
+const fmtTime=s=>{if(!isFinite(s)||s<0)return'—';const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} ч ${m} мин`:m?`${m} мин`:Math.round(s)+' с';};
+const dosDT=(t,d)=>{if(!d)return null;const y=1980+(d>>9),mo=(d>>5)&15,da=d&31;if(mo<1||mo>12||da<1||da>31)return null;return new Date(y,mo-1,da,t>>11,(t>>5)&63,(t&31)*2);};
+const ftDate=v=>v>116444736000000000&&v<2e17?new Date((v-116444736000000000)/10000):null;
+const sanitize=n=>(n||'file').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,200)||'file';
+const IMGEXT=['jpg','png','gif','bmp','webp'];
+const TEXT_EXT=['txt','log','csv','xml','json','html','htm','md','srt','ini','cfg','js','css','svg','url','nfo'];
+const MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',bmp:'image/bmp',webp:'image/webp',heic:'image/heic',tiff:'image/tiff',cr2:'image/x-canon-cr2',pdf:'application/pdf',zip:'application/zip',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',odt:'application/vnd.oasis.opendocument.text',ods:'application/vnd.oasis.opendocument.spreadsheet',odp:'application/vnd.oasis.opendocument.presentation',epub:'application/epub+zip',jar:'application/java-archive',apk:'application/vnd.android.package-archive',doc:'application/msword',xls:'application/vnd.ms-excel',ppt:'application/vnd.ms-powerpoint',rtf:'application/rtf','7z':'application/x-7z-compressed',rar:'application/vnd.rar',sqlite:'application/x-sqlite3',mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',ogg:'audio/ogg',mp4:'video/mp4',mov:'video/quicktime','3gp':'video/3gpp',mkv:'video/x-matroska',webm:'video/webm',avi:'video/x-msvideo'};
+const ICON={jpg:'🖼️',png:'🖼️',gif:'🖼️',bmp:'🖼️',webp:'🖼️',heic:'🖼️',tiff:'🖼️',cr2:'📷',pdf:'📄',zip:'🗜️',docx:'📝',xlsx:'📊',pptx:'📽️',odt:'📝',ods:'📊',odp:'📽️',epub:'📚',jar:'☕',apk:'📱',doc:'📝',xls:'📊',ppt:'📽️',rtf:'📝','7z':'🗜️',rar:'🗜️',sqlite:'🗄️',mp3:'🎵',m4a:'🎵',wav:'🎵',ogg:'🎵',mp4:'🎬',mov:'🎬','3gp':'🎬',mkv:'🎬',webm:'🎬',avi:'🎬'};
+const mimeOf=e=>MIME[e]||'application/octet-stream';
+function log(m,c='log-info'){const el=$('log');const d=document.createElement('div');d.className=c;d.textContent=`[${new Date().toLocaleTimeString('ru-RU')}] ${m}`;el.appendChild(d);while(el.childElementCount>1200)el.removeChild(el.firstChild);logLines.push(d.textContent);if(logLines.length>4000)logLines.splice(0,logLines.length-4000);el.scrollTop=el.scrollHeight;}
+function setProgress(p,t=''){$('bar').style.width=Math.max(0,Math.min(100,p))+'%';$('bar').parentElement.setAttribute('aria-valuenow',Math.round(p));$('progText').textContent=t;}
+function renderInfo(el,o){el.innerHTML='';for(const[k,v]of Object.entries(o)){const d=document.createElement('div');d.className='kv';const s=document.createElement('span');s.textContent=k;const b=document.createElement('b');b.textContent=v;d.append(s,b);el.appendChild(d);}}
+function downloadBlob(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);}
+const ready=()=>!!(S.dev&&S.epIn&&S.epOut);
+function refresh(){const r=!!src,b=S.busy;
+$('btnConnect').disabled=b||!('usb'in navigator);$('btnReconnect').disabled=b||!savedDevs;$('btnDisconnect').disabled=b||!S.dev;
+$('btnImage').disabled=b||!src||src.kind!=='usb';$('btnCarve').disabled=!r||b;
+$('btnNamed').disabled=!r||b||!parts.some(p=>['FAT32','FAT16','exFAT','NTFS'].includes(p.fs));
+$('btnCancel').hidden=!b;$('btnZip').disabled=!results.length||b;$('btnReport').disabled=!results.length||b;$('btnClearRes').disabled=!results.length||b;}
+async function runOp(fn){if(S.busy)return;S.busy=true;S.cancel=false;refresh();try{await fn();}catch(e){log('Ошибка: '+(e&&e.message||e),'log-err');}finally{S.busy=false;refresh();}}
+$('btnCancel').onclick=()=>{S.cancel=true;log('Запрошена отмена…','log-warn');};
+window.addEventListener('beforeunload',e=>{if(S.busy){e.preventDefault();e.returnValue='';}});
+
+/* ===== мастер шансов ===== */
+const WIZ={del:['b-ok','высокие шансы','удаление меняет только метку в каталоге — байты на месте. ничего не записывайте на флешку, снимите образ и запускайте поиск.'],quick:['b-ok','высокие шансы','быстрое форматирование переписывает только служебные области. carving найдёт файлы; имена частично (ntfs/exfat лучше).'],full:['b-err','нулевые шансы','полное форматирование windows vista и новее пишет нули во весь том. программно восстановить невозможно.'],over:['b-warn','частично','что перезаписано — потеряно навсегда; остальное может уцелеть. carving покажет уцелевшие фрагменты.'],trim:['b-err','нулевые шансы','trim/unmap заставляет контроллер стереть блоки физически. обычные usb-флешки (bot) trim не получают, внешние ssd/uas — получают.'],crypt:['b-err','без ключа — невозможно','carving найдёт только шифротекст. нужен ключ/пароль.'],dead:['b-err','только лаборатория','смерть контроллера/nand/монолит: браузер бессилен. chip-off и pc-3000 flash в лаборатории.'],unknown:['b-warn','неизвестно','снимите образ и запустите carving по сигнатурам — он покажет, что уцелело.']};
+function wiz(){const w=WIZ[$('wizSel').value]||WIZ.unknown;const o=$('wizOut');o.innerHTML='';const b=document.createElement('span');b.className='badge '+w[0];b.textContent=w[1];o.appendChild(b);o.appendChild(document.createTextNode(' '+w[2]));}
+$('wizSel').onchange=wiz;wiz();
+
+/* ===== WebUSB BOT (read-only) ===== */
+const RO_OPS=new Set([0x00,0x03,0x12,0x25,0x28,0x88,0x9E]);
+function addBad(off,len){const last=badRanges[badRanges.length-1];if(last&&last.off+last.len===off)last.len+=len;else badRanges.push({off,len});}
+async function dataIn(len){const out=new Uint8Array(len);let got=0;while(got<len){const r=await S.dev.transferIn(S.epIn,len-got);if(r.status==='stall'){await S.dev.clearHalt('in',S.epIn).catch(()=>{});const e=new Error('STALL');e.stall=true;throw e;}if(r.status!=='ok')throw new Error('transferIn '+r.status);const n=r.data?r.data.byteLength:0;if(!n)break;out.set(new Uint8Array(r.data.buffer,r.data.byteOffset,n),got);got+=n;if(n<S.pktIn)break;}return out.subarray(0,got);}
+async function readCSW(){let r=await S.dev.transferIn(S.epIn,13);if(r.status==='stall'){await S.dev.clearHalt('in',S.epIn).catch(()=>{});r=await S.dev.transferIn(S.epIn,13);}if(r.status!=='ok'||!r.data||r.data.byteLength!==13)throw new Error('CSW');return r.data;}
+async function botReset(){try{await S.dev.controlTransferOut({requestType:'class',recipient:'interface',request:0xFF,value:0,index:S.iface});}catch(e){}await S.dev.clearHalt('in',S.epIn).catch(()=>{});await S.dev.clearHalt('out',S.epOut).catch(()=>{});}
+async function scsi(cdb,len=0,dir='in',outData=null,allowSense=true){
+  if(!ready())throw new Error('нет устройства');
+  if(!RO_OPS.has(cdb[0]))throw new Error('read-only: команда записи запрещена');
+  const tag=(S.tag++>>>0)||1,cbw=new ArrayBuffer(31),dv=new DataView(cbw);
+  dv.setUint32(0,0x43425355,true);dv.setUint32(4,tag,true);dv.setUint32(8,len,true);dv.setUint8(12,dir==='in'?0x80:0);dv.setUint8(13,S.lun);dv.setUint8(14,cdb.length);new Uint8Array(cbw,15,16).set(cdb);
+  const o=await S.dev.transferOut(S.epOut,cbw);if(o.status==='stall'){await botReset();throw new Error('STALL CBW');}if(o.status!=='ok')throw new Error('CBW '+o.status);
+  let data=null;
+  if(len>0&&dir==='in'){try{data=await dataIn(len);}catch(e){if(!e.stall)throw e;}}
+  else if(len>0&&dir==='out'){const w=await S.dev.transferOut(S.epOut,outData||new Uint8Array(len));if(w.status==='stall')await S.dev.clearHalt('out',S.epOut).catch(()=>{});else if(w.status!=='ok')throw new Error('data-out');}
+  let csw;try{csw=await readCSW();}catch(e){await botReset();csw=await readCSW();}
+  if(csw.getUint32(0,true)!==0x53425355||csw.getUint32(4,true)!==tag)throw new Error('CSW sig/tag');
+  const st=csw.getUint8(12),res=csw.getUint32(8,true);
+  if(st===2){await botReset();throw new Error('Phase Error');}
+  if(data&&res>0&&res<=len)data=data.subarray(0,len-res);
+  let sense=null;
+  if(st!==0&&allowSense){try{const r=await scsi(new Uint8Array([3,0,0,0,18,0]),18,'in',null,false);if(r.data&&r.data.byteLength>=14)sense={key:r.data[2]&15,asc:r.data[12]};}catch(e){}}
+  return{status:st,data,sense};
+}
+function set32(c,o,v){c[o]=v>>>24&255;c[o+1]=v>>>16&255;c[o+2]=v>>>8&255;c[o+3]=v&255;}
+function set16(c,o,v){c[o]=v>>>8&255;c[o+1]=v&255;}
+function cdbRead(lba,n){if(lba+n>0xFFFFFFFF){const c=new Uint8Array(16);c[0]=0x88;let b=BigInt(lba);for(let i=9;i>=2;i--){c[i]=Number(b&255n);b>>=8n;}set32(c,10,n);return c;}const c=new Uint8Array(10);c[0]=0x28;set32(c,2,lba);set16(c,7,n);return c;}
+async function capacity(){const r=await scsi(new Uint8Array([0x25,0,0,0,0,0,0,0,0,0]),8);if(r.status!==0||!r.data||r.data.byteLength<8)throw new Error('READ CAPACITY'+(r.sense&&r.sense.asc===0x3A?' (нет носителя)':''));const dv=new DataView(r.data.buffer,r.data.byteOffset,r.data.byteLength);let last=dv.getUint32(0,false),bs=dv.getUint32(4,false)||512;if(last===0xFFFFFFFF){const c=new Uint8Array(16);c[0]=0x9E;c[1]=0x10;set32(c,10,32);const r16=await scsi(c,32);if(r16.status===0&&r16.data&&r16.data.byteLength>=16){const d=new DataView(r16.data.buffer,r16.data.byteOffset,r16.data.byteLength);last=Number(d.getBigUint64(0,false));bs=d.getUint32(8,false)||bs;}}S.blocks=last+1;S.bs=bs;}
+async function readBlock(lba,n){const r=await scsi(cdbRead(lba,n),n*S.bs);if(r.status!==0||!r.data||r.data.byteLength!==n*S.bs){const e=new Error('чтение LBA '+lba+(r.sense?` sense ${r.sense.key}/${r.sense.asc.toString(16)}`:''));e.sense=r.sense;throw e;}return r.data;}
+async function usbRead(off,len){off=Math.max(0,Math.min(off,src.size));len=Math.min(len,src.size-off);if(len<=0)return new Uint8Array(0);const bs=S.bs,a=Math.floor(off/bs)*bs,end=Math.min(src.size,Math.ceil((off+len)/bs)*bs),nSec=(end-a)/bs,out=new Uint8Array(nSec*bs),CH=256;for(let s=0;s<nSec;){if(S.cancel)break;const c=Math.min(CH,nSec-s);try{out.set(await readBlock(a/bs+s,c),s*bs);}catch(e){if(!ready())throw e;for(let i=0;i<c;i++){try{out.set(await readBlock(a/bs+s+i,1),(s+i)*bs);}catch(e2){if(!ready())throw e2;S.bad++;addBad(a+(s+i)*bs,bs);}}}s+=c;}return out.subarray(off-a,off-a+len);}
+async function openDevice(dev){await dev.open();if(dev.configuration===null)await dev.selectConfiguration(dev.configurations[0]?dev.configurations[0].configurationValue:1);let pick=null,uas=false;for(const it of dev.configuration.interfaces){for(const a of it.alternates){if(a.interfaceClass===8){if(a.interfaceProtocol===0x50){pick={it,a};break;}if(a.interfaceProtocol===0x62)uas=true;}}if(pick)break;}if(!pick){await dev.close().catch(()=>{});throw new Error(uas?'UAS — нужен BOT':'Mass Storage BOT не найден');}await dev.claimInterface(pick.it.interfaceNumber);if(pick.a.alternateSetting!==0)await dev.selectAlternateInterface(pick.it.interfaceNumber,pick.a.alternateSetting);const ei=pick.a.endpoints.find(e=>e.direction==='in'&&e.type==='bulk'),eo=pick.a.endpoints.find(e=>e.direction==='out'&&e.type==='bulk');if(!ei||!eo){await dev.close().catch(()=>{});throw new Error('нет bulk-эндпоинтов');}S.dev=dev;S.iface=pick.it.interfaceNumber;S.epIn=ei.endpointNumber;S.epOut=eo.endpointNumber;S.pktIn=ei.packetSize||64;S.bad=0;S.lun=0;try{const r=await dev.controlTransferIn({requestType:'class',recipient:'interface',request:0xFE,value:0,index:S.iface},1);S.maxLun=r.data&&r.data.byteLength?r.data.getUint8(0):0;}catch(e){S.maxLun=0;}const sel=$('lunSelect');sel.innerHTML='';for(let i=0;i<=S.maxLun;i++){const o=document.createElement('option');o.value=i;o.textContent='LUN '+i;sel.appendChild(o);}$('lunRow').hidden=S.maxLun===0;for(let i=0;i<6;i++){const t=await scsi(new Uint8Array(6));if(t.status===0)break;await sleep(700);}await capacity();clearResults();badRanges=[];src={kind:'usb',label:dev.productName||'USB',size:S.blocks*S.bs,bs:S.bs,read:usbRead};log('Подключено: '+(dev.productName||'USB')+', '+fmtSize(src.size),'log-ok');await analyze();}
+function resetUsb(){S.dev=null;S.iface=null;S.epIn=null;S.epOut=null;if(src&&src.kind==='usb'){src=null;parts=[];$('srcInfo').innerHTML='';$('partRow').hidden=true;}$('lunRow').hidden=true;refresh();}
+async function closeDevice(){try{if(S.dev){if(S.iface!=null)await S.dev.releaseInterface(S.iface).catch(()=>{});await S.dev.close().catch(()=>{});}}finally{resetUsb();}}
+$('btnConnect').onclick=()=>runOp(async()=>{if(!('usb'in navigator))throw new Error('WebUSB недоступен — откройте образ');if(S.dev)await closeDevice();await openDevice(await navigator.usb.requestDevice({filters:[{classCode:8}]}));savedDevs=(await navigator.usb.getDevices()).length;$('btnReconnect').textContent=`↻ переподключить (${savedDevs})`;});
+$('btnReconnect').onclick=()=>runOp(async()=>{const d=await navigator.usb.getDevices();if(!d.length)throw new Error('нет разрешённых устройств');if(S.dev)await closeDevice();await openDevice(d[0]);});
+$('btnDisconnect').onclick=async()=>{await closeDevice();log('Отключено.','log-info');};
+$('lunSelect').onchange=()=>runOp(async()=>{S.lun=+$('lunSelect').value;await capacity();src.size=S.blocks*S.bs;await analyze();});
+$('fileImg').onchange=()=>runOp(async()=>{const f=$('fileImg').files[0];if(!f)return;if(S.dev)await closeDevice();clearResults();badRanges=[];src={kind:'file',label:f.name,size:f.size,bs:512,read:async(o,l)=>new Uint8Array(await f.slice(o,Math.min(o+l,f.size)).arrayBuffer())};S.bad=0;log('Образ открыт: '+f.name+', '+fmtSize(f.size),'log-ok');await analyze();});
+
+/* ===== анализ разделов ===== */
+async function fsOf(off){const b=await src.read(off,512);if(b.length<512)return'—';const oem=str(b,3,8);if(oem.startsWith('EXFAT'))return'exFAT';if(oem.startsWith('NTFS'))return'NTFS';if(str(b,82,5)==='FAT32')return'FAT32';if(str(b,54,5)==='FAT16')return'FAT16';if(str(b,54,5)==='FAT12')return'FAT12';if((b[0]===0xEB||b[0]===0xE9)&&b[510]===0x55&&b[511]===0xAA)return'FAT?';return'—';}
+async function gptParse(hLba,bs){const h=await src.read(hLba*bs,512);if(str(h,0,8)!=='EFI PART')return false;const eLBA=le64(h,72),n=Math.min(le32(h,80),256),es=le32(h,84)||128;if(es<128||es>1024||!n)return false;const ent=await src.read(eLBA*bs,n*es);let got=0;for(let i=0;i<n&&i*es+128<=ent.length;i++){const o=i*es;if(ent[o]===0&&ent[o+1]===0&&ent[o+2]===0&&ent[o+3]===0)continue;const f=le64(ent,o+32),l=le64(ent,o+40);if(l>=f){parts.push({off:f*bs,len:(l-f+1)*bs,fs:await fsOf(f*bs)});got++;}}return got>0;}
+async function analyze(){parts=[];let bs=src.bs;
+for(const cand of[512,4096]){const h=await src.read(cand,512);if(str(h,0,8)==='EFI PART'){bs=cand;break;}}
+src.bs=bs;
+const b0=await src.read(0,512);
+const bpbBS=le16(b0,11),bpbOK=[512,1024,2048,4096].includes(bpbBS)&&b0[13]&&!(b0[13]&(b0[13]-1));
+const isBPB=(b0[0]===0xEB||b0[0]===0xE9)&&b0[510]===0x55&&b0[511]===0xAA&&bpbOK;
+if(b0.length>=512&&b0[510]===0x55&&b0[511]===0xAA&&!isBPB){
+ if(b0[450]===0xEE){if(!await gptParse(1,bs))await gptParse(Math.floor(src.size/bs)-1,bs);}
+ else{for(let i=0;i<4;i++){const e=446+i*16,t=b0[e+4];if(!t)continue;const st=le32(b0,e+8),cn=le32(b0,e+12);if(t===5||t===15||t===0x85){let base=st,cur=st,g=0;const seen=new Set();while(g++<32&&!seen.has(cur)){seen.add(cur);const eb=await src.read(cur*bs,512);if(eb.length<512||eb[510]!==0x55||eb[511]!==0xAA)break;const t2=eb[450];if(t2){const s2=le32(eb,454),c2=le32(eb,458);parts.push({off:(cur+s2)*bs,len:c2*bs,fs:await fsOf((cur+s2)*bs)});}if(!eb[466])break;cur=base+le32(eb,470);}}else parts.push({off:st*bs,len:cn*bs,fs:await fsOf(st*bs)});}}}
+else if(isBPB)parts.push({off:0,len:src.size,fs:await fsOf(0)});
+renderInfo($('srcInfo'),{'Источник':src.label,'Тип':src.kind==='usb'?'usb (webusb)':'файл образа','Размер':fmtSize(src.size),'Сектор':src.bs+' Б','Разделы':parts.length?parts.map(p=>p.fs).join(', '):'не найдены','Сбойных секторов':S.bad});
+const sel=$('partSelect');sel.innerHTML='';parts.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`${p.fs} · ${fmtSize(p.len)} · с ${fmtSize(p.off)}`;sel.appendChild(o);});$('partRow').hidden=!parts.length;
+log('Анализ: разделы '+(parts.map(p=>p.fs).join(', ')||'нет — запускайте carving.'),'log-ok');refresh();}
+
+/* ===== парсеры форматов ===== */
+function jpegEnd(u){let p=2,n=u.length;if(n<4||u[2]!==0xFF)return null;while(p+1<n){if(u[p]!==0xFF)return null;let m=u[p+1];while(m===0xFF&&p+2<n){p++;m=u[p+1];}if(m===0xD9)return p+2;if(m===1||(m>=0xD0&&m<=0xD8)){p+=2;continue;}if(p+4>n)return -1;const ln=(u[p+2]<<8)|u[p+3];if(ln<2)return null;if(m===0xDA){p+=2+ln;while(p+1<n){if(u[p]===0xFF){const mm=u[p+1];if(mm===0||(mm>=0xD0&&mm<=0xD7)){p+=2;continue;}if(mm===0xFF){p++;continue;}break;}p++;}if(p+1>=n)return -1;continue;}p+=2+ln;}return -1;}
+function pngEnd(u){if(str(u,12,4)!=='IHDR')return null;let p=8,n=u.length;while(p+12<=n){const ln=be32(u,p);if(ln>268435456)return null;const t=str(u,p+4,4);if(!/^[A-Za-z]{4}$/.test(t))return null;p+=12+ln;if(t==='IEND')return p<=n?p:-1;}return -1;}
+function gifEnd(u){let p=13,n=u.length;if(u[10]&0x80)p+=3*(2<<(u[10]&7));while(p<n){const b=u[p];if(b===0x3B)return p+1;if(b===0x21){p+=2;while(p<n){const l=u[p];p+=1+l;if(!l)break;}continue;}if(b===0x2C){if(p+10>n)return -1;const lf=u[p+9];p+=10;if(lf&0x80)p+=3*(2<<(lf&7));p++;while(p<n){const l=u[p];p+=1+l;if(!l)break;}continue;}return null;}return -1;}
+function pdfEnd(u){const n=u.length;if(!/^%PDF-\d/.test(str(u,0,6)))return null;let next=n;for(let i=5;i+5<=n;i++){if(u[i]===0x25&&u[i+1]===0x50&&u[i+2]===0x44&&u[i+3]===0x46&&u[i+4]===0x2D){next=i;break;}}let end=-1;for(let i=0;i+5<=next;i++){if(u[i]===0x25&&u[i+1]===0x25&&u[i+2]===0x45&&u[i+3]===0x4F&&u[i+4]===0x46){let e=i+5;while(e<n&&e<i+8&&(u[e]===10||u[e]===13||u[e]===32))e++;end=e;}}return end;}
+function zipInfo(u){const n=u.length;for(let e=n-22;e>=0;e--){if(u[e]===0x50&&u[e+1]===0x4B&&u[e+2]===5&&u[e+3]===6){const cl=le16(u,e+20),cs=le32(u,e+12),co=le32(u,e+16);if(e+22+cl>n||co+cs>e||co+46>n)continue;if(!(u[co]===0x50&&u[co+1]===0x4B&&u[co+2]===1&&u[co+3]===2))continue;let ext='zip',p=co,first=null,mtOff=-1;
+for(let k=0;k<60&&p+46<=n&&u[p]===0x50&&u[p+1]===0x4B&&u[p+2]===1&&u[p+3]===2;k++){const nl=le16(u,p+28),el=le16(u,p+30),cm=le16(u,p+32);const nm=str(u,p+46,Math.min(nl,120));if(k===0)first=nm;
+if(nm.startsWith('word/'))ext='docx';else if(nm.startsWith('xl/'))ext='xlsx';else if(nm.startsWith('ppt/'))ext='pptx';else if(nm==='AndroidManifest.xml')ext='apk';else if(nm==='mimetype'&&mtOff<0)mtOff=le32(u,p+42);else if(nm==='META-INF/MANIFEST.MF'&&ext==='zip')ext='jar';
+p+=46+nl+el+cm;}
+if(ext==='zip'&&first==='mimetype')ext='odt';
+if(mtOff>=0&&mtOff+30<=n){const nl=le16(u,mtOff+26),el=le16(u,mtOff+28),ds=mtOff+30+nl+el,ml=le32(u,mtOff+18);if(ds+ml<=n&&ml<100){const mt=str(u,ds,ml);if(mt.includes('opendocument.text'))ext='odt';else if(mt.includes('opendocument.spreadsheet'))ext='ods';else if(mt.includes('opendocument.presentation'))ext='odp';else if(mt.includes('epub'))ext='epub';}}
+return{end:e+22+cl,ext};}}return{end:-1};}
+function riffInfo(u){if(u.length<12)return{end:-1};const f=str(u,8,4);const m={'WAVE':'wav','AVI ':'avi','WEBP':'webp'};if(!m[f])return null;const sz=le32(u,4)+8;if(sz<12||sz>2147483648)return null;return{end:sz<=u.length?sz:-1,ext:m[f]};}
+function oleEnd(u){const n=u.length;if(n<512)return -1;const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);const ss=1<<dv.getUint16(30,true);if(ss<128||ss>4096)return null;const nFAT=dv.getUint32(44,true),dirStart=dv.getInt32(48,true);if(!nFAT||nFAT>100000)return null;const fatSec=[];for(let i=0;i<109&&fatSec.length<nFAT;i++){const s=dv.getInt32(76+i*4,true);if(s>=0)fatSec.push(s);}let dif=dv.getInt32(68,true),nDif=dv.getUint32(72,true);while(dif>=0&&nDif>0&&fatSec.length<nFAT){const base=512+dif*ss;if(base+ss>n)return -1;for(let i=0;i<ss/4-1&&fatSec.length<nFAT;i++){const s=dv.getInt32(base+i*4,true);if(s>=0)fatSec.push(s);}dif=dv.getInt32(base+ss-4,true);nDif--;}
+const fatOf=s=>512+s*ss;const next=s=>{const fi=Math.floor(s/(ss/4));if(fi>=fatSec.length)return -2;const fo=fatOf(fatSec[fi])+s%(ss/4)*4;if(fo+4>n)return -2;return dv.getInt32(fo,true);};let maxSec=0;fatSec.forEach(s=>{if(s+1>maxSec)maxSec=s+1;});
+const walk=(st,lim)=>{let s=st,g=0;while(s>=0&&g++<lim){if(s+1>maxSec)maxSec=s+1;s=next(s);}};
+walk(dirStart,100000);walk(dv.getInt32(60,true),dv.getUint32(64,true)+2);
+let s=dirStart,g=0;while(s>=0&&g++<100000){const off=fatOf(s);if(off+ss>n)return -1;for(let e=0;e<ss;e+=128){const t=u[off+e+66];if(t===2||t===5){const st=dv.getInt32(off+e+116,true),sz=dv.getUint32(off+e+120,true);if(st>=0&&sz>0)walk(st,(t===5||sz>=4096)?Math.ceil(sz/ss)+2:1);}}s=next(s);}
+const end=512+maxSec*ss;return end<=n?end:-1;}
+function oleExt(u){const s=str(u,0,Math.min(u.length,65536));if(/W\x00o\x00r\x00d\x00D\x00o\x00c/.test(s))return'doc';if(/W\x00o\x00r\x00k\x00b\x00o\x00o\x00k|B\x00o\x00o\x00k/.test(s))return'xls';if(/P\x00o\x00w\x00e\x00r\x00P\x00o\x00i\x00n\x00t/.test(s))return'ppt';return'doc';}
+function mp4Info(u){const n=u.length;if(n<12)return{end:-1};if(!/^[\x20-\x7e]{4}$/.test(str(u,8,4)))return null;const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);let p=0,ft=false,dat=false;while(p+8<=n){let sz=dv.getUint32(p);const t=str(u,p+4,4);if(!/^[\x20-\x7e]{4}$/.test(t))break;let hd=8;if(sz===1){if(p+16>n)return{end:-1};sz=Number(dv.getBigUint64(p+8));hd=16;}if(sz===0)sz=n-p;if(sz<hd)return null;if(t==='ftyp')ft=true;if(t==='mdat'||t==='moov')dat=true;if(p+sz>n)return{end:-1};p+=sz;}if(!(ft&&dat&&p>0))return null;const br=str(u,8,4);let ext='mp4';if(br==='qt  ')ext='mov';else if(br.startsWith('M4A'))ext='m4a';else if(['heic','heix','hevc','hevx','mif1','msf1'].includes(br))ext='heic';else if(br.startsWith('3gp'))ext='3gp';return{end:p,ext};}
+const BR1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320],BR2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160],SR1=[44100,48000,32000],SR2=[22050,24000,16000],SR25=[11025,12000,8000];
+function mp3Frame(u,p){if(p+4>u.length)return 0;if(u[p]!==0xFF||(u[p+1]&0xE0)!==0xE0)return 0;const ver=(u[p+1]>>3)&3,lay=(u[p+1]>>1)&3,bi=(u[p+2]>>4)&15,si=(u[p+2]>>2)&3,pad=(u[p+2]>>1)&1;if(ver===1||lay!==1||bi===0||bi===15||si===3)return 0;const br=(ver===3?BR1:BR2)[bi],sr=(ver===3?SR1:ver===2?SR2:SR25)[si];return Math.floor((ver===3?144000:72000)*br/sr)+pad;}
+function mp3End(u){let p=0,n=u.length;if(str(u,0,3)==='ID3'){if(n<10)return -1;const sz=((u[6]&127)<<21)|((u[7]&127)<<14)|((u[8]&127)<<7)|(u[9]&127);p=10+sz+(u[5]&0x10?10:0);}let fr=0,last=p;while(p+4<=n){const ln=mp3Frame(u,p);if(!ln)break;p+=ln;fr++;last=p;if(fr>500000)break;}if(p+4>n&&fr>0)return -1;if(str(u,last,3)==='TAG')last+=128;return fr>=8&&last>=4096?last:null;}
+function z7End(u){if(u.length<32)return -1;if(u[6]!==0)return null;const off=le64(u,12),sz=le64(u,20);if(off>2147483648||sz>2147483648)return null;const end=32+off+sz;return end<=u.length?end:-1;}
+function rvint(u,p){let v=0,sh=0;for(let i=0;i<10;i++){if(p>=u.length)return null;const b=u[p++];v+=(b&0x7F)*2**sh;if(!(b&0x80))return{v,p};sh+=7;}return null;}
+function rarEnd(u){const n=u.length;
+if(str(u,6,2)==='\x01\x00'){let p=8,g=0;while(p+7<=n&&g++<100000){const hs=rvint(u,p+4);if(!hs)return null;const hEnd=p+4+hs.v;if(hEnd>n)return -1;let q=hs.p;const t=rvint(u,q);if(!t)return null;q=t.p;const fl=rvint(u,q);if(!fl)return null;q=fl.p;if(fl.v&1){const ex=rvint(u,q);if(!ex)return null;q=ex.p;}let ds=0;if(fl.v&2){const d=rvint(u,q);if(!d)return null;ds=d.v;}const total=4+hs.v+ds;if(t.v===5)return p+total<=n?p+total:-1;p+=total;}return -1;}
+let p=7,g=0;while(p+7<=n&&g++<100000){const t=u[p+2],fl=le16(u,p+3),hs=le16(u,p+5);if(hs<7)return null;let total=hs;if(fl&0x8000){if(p+11>n)return -1;total+=le32(u,p+7);}if(t===0x7B)return p+total<=n?p+total:-1;p+=total;}return -1;}
+function sqliteEnd(u){if(str(u,0,16)!=='SQLite format 3\x00')return null;if(u.length<32)return -1;let ps=be16(u,16);if(ps===1)ps=65536;if(ps<512||ps>65536||(ps&(ps-1)))return null;if(u[21]!==64||u[22]!==32||u[23]!==32)return null;const pc=be32(u,28);if(!pc)return -1;const end=ps*pc;return end<=u.length?end:-1;}
+function ebmlVint(u,p,keep){if(p>=u.length)return null;const b0=u[p];let ln=1,mask=0x80;while(ln<=8&&!(b0&mask)){mask>>=1;ln++;}if(ln>8||p+ln>u.length)return null;let v=keep?b0:(b0&(mask-1));for(let i=1;i<ln;i++)v=v*256+u[p+i];const unknown=!keep&&v===2**(7*ln)-1;return{v,p:p+ln,unknown};}
+function ebmlEnd(u){const n=u.length;let p=0,g=0,seg=false;while(p+4<=n&&g++<64){const id=ebmlVint(u,p,true);if(!id)return null;const sz=ebmlVint(u,id.p,false);if(!sz)return null;if(id.v===0x1A45DFA3||id.v===0x18538067)seg=true;if(sz.unknown)return -1;if(sz.v>2147483648)return null;const end=sz.p+sz.v;if(end>n)return -1;p=end;if(id.v===0x18538067&&p>=n)break;}return seg&&p>0?p:null;}
+function oggEnd(u){const n=u.length;let p=0,g=0;while(p+27<=n&&g++<1000000){if(str(u,p,4)!=='OggS'||u[p+4]!==0)break;const sc=u[p+26];if(p+27+sc>n)return -1;let body=0;for(let i=0;i<sc;i++)body+=u[p+27+i];const end=p+27+sc+body;if(end>n)return -1;p=end;}return p>0?p:null;}
+function tiffEnd(u){const n=u.length;if(n<8)return -1;const le=u[0]===0x49;if(le&&u[1]!==0x49)return null;if(!le&&(u[0]!==0x4D||u[1]!==0x4D))return null;const g16=o=>le?le16(u,o):be16(u,o),g32=o=>le?le32(u,o):be32(u,o);if(g16(2)!==42)return null;const TS=[0,1,1,2,4,8,1,1,2,4,8,4,8];let end=8,ifd=g32(4),g=0;const seen=new Set(),offs={},cnts={};
+while(ifd&&ifd+2<=n&&!seen.has(ifd)&&g++<64){seen.add(ifd);const cnt=g16(ifd);if(cnt>4096)return null;end=Math.max(end,ifd+2+cnt*12+4);if(ifd+2+cnt*12+4>n)return -1;
+for(let i=0;i<cnt;i++){const e=ifd+2+i*12,tag=g16(e),typ=g16(e+2),cn=g32(e+4);if(typ<1||typ>12||cn>1000000)continue;const sz=TS[typ]*cn,vo=sz<=4?e+8:g32(e+8);
+if(tag===273||tag===324||tag===513||tag===279||tag===325||tag===514){if(vo+sz>n)return -1;if(typ!==3&&typ!==4)continue;const vals=[];for(let k=0;k<cn;k++)vals.push(typ===3?g16(vo+k*2):g32(vo+k*4));if(tag===273||tag===324||tag===513)offs[tag]=vals;else cnts[tag]=vals;}}
+ifd=g32(ifd+2+cnt*12);}
+for(const[ot,ct]of[[273,279],[324,325],[513,514]]){if(offs[ot]){const cc=cnts[ct]||[];for(let i=0;i<offs[ot].length;i++){const o=offs[ot][i],c=cc[i]||0;if(o>2147483648)return null;end=Math.max(end,o+c);}}}
+return end<=n?end:-1;}
+function rtfEnd(u){const n=u.length;if(str(u,0,5)!=='{\\rtf')return null;let depth=0,p=0,g=0;while(p<n&&g++<10000000){const c=u[p];
+if(c===0x5C){if(p+1>=n)return -1;const d=u[p+1];if(d===0x27){p+=4;continue;}if(d===0x5C||d===0x7B||d===0x7D){p+=2;continue;}
+p+=2;let word='';while(p<n&&/[a-zA-Z]/.test(String.fromCharCode(u[p]))){word+=String.fromCharCode(u[p]);p++;}
+let num='';if(p<n&&(u[p]===0x2D||u[p]>=0x30&&u[p]<=0x39)){if(u[p]===0x2D)p++;while(p<n&&u[p]>=0x30&&u[p]<=0x39){num+=String.fromCharCode(u[p]);p++;}}
+if(p<n&&u[p]===0x20)p++;
+if(word==='bin'){const bn=parseInt(num)||0;p+=bn;if(p>n)return -1;}continue;}
+if(c===0x7B){depth++;p++;continue;}
+if(c===0x7D){depth--;p++;if(depth<=0)return p;continue;}
+p++;}return -1;}
+function parse(t,u,cap){const fin=(e,ext,mime)=>e===-1?'more':e==null?null:{size:Math.min(e,cap),ext,mime,note:e>cap?'обрезан по лимиту':''};
+switch(t){
+case'jpg':if(u.length<4||u[2]!==0xFF)return null;if(![0xE0,0xE1,0xE2,0xE3,0xE8,0xDB,0xEE,0xED,0xFE,0xC0,0xC4,0xDA].includes(u[3]))return null;return fin(jpegEnd(u),'jpg','image/jpeg');
+case'png':return fin(pngEnd(u),'png','image/png');
+case'gif':if(!/^GIF8[79]a/.test(str(u,0,6)))return null;return fin(gifEnd(u),'gif','image/gif');
+case'bmp':{if(u.length<26)return'more';const sz=le32(u,2);if(sz<54||sz>536870912)return null;if(le16(u,6)||le16(u,8))return null;const off=le32(u,10),hs=le32(u,14);if(![12,40,52,56,64,108,124].includes(hs)||off<14+hs||off>=sz)return null;if(hs>=40&&(le16(u,26)!==1||![1,4,8,16,24,32].includes(le16(u,28))))return null;return fin(sz<=u.length?sz:-1,'bmp','image/bmp');}
+case'pdf':return fin(pdfEnd(u),'pdf','application/pdf');
+case'zip':{const z=zipInfo(u);return fin(z.end,z.ext||'zip',MIME[z.ext||'zip']);}
+case'riff':{const r=riffInfo(u);if(!r)return null;return fin(r.end,r.ext,MIME[r.ext]);}
+case'ole':{if(str(u,0,4)!=='\xD0\xCF\x11\xE0')return null;const e=oleEnd(u);if(e===-1)return'more';if(!e)return null;const ex=oleExt(u);return fin(e,ex,MIME[ex]||'application/octet-stream');}
+case'mp4':{const m=mp4Info(u);if(!m)return null;return fin(m.end,m.ext||'mp4',MIME[m.ext||'mp4']);}
+case'mp3':return fin(mp3End(u),'mp3','audio/mpeg');
+case'mp3raw':{const ln=mp3Frame(u,0);if(!ln)return null;if(u.length<ln+4)return'more';if(u[ln]!==0xFF||(u[ln+1]&0xE0)!==0xE0)return null;return fin(mp3End(u),'mp3','audio/mpeg');}
+case'7z':return fin(z7End(u),'7z',MIME['7z']);
+case'rar':{if(str(u,0,6)!=='Rar!\x1A\x07')return null;return fin(rarEnd(u),'rar',MIME.rar);}
+case'sqlite':return fin(sqliteEnd(u),'sqlite',MIME.sqlite);
+case'ebml':{const e=ebmlEnd(u);if(e==null)return null;const ext=str(u,0,Math.min(u.length,512)).includes('webm')?'webm':'mkv';return fin(e,ext,MIME[ext]);}
+case'ogg':return fin(oggEnd(u),'ogg',MIME.ogg);
+case'tiff':{const e=tiffEnd(u);if(e==null)return null;const ext=str(u,8,2)==='CR'?'cr2':'tiff';return fin(e,ext,MIME[ext]);}
+case'rtf':return fin(rtfEnd(u),'rtf',MIME.rtf);
+}return null;}
+const SIGS=[{s:[0xFF,0xD8,0xFF],t:'jpg'},{s:[0x89,0x50,0x4E,0x47],t:'png'},{s:[0x47,0x49,0x46,0x38],t:'gif'},{s:[0x42,0x4D],t:'bmp'},{s:[0x25,0x50,0x44,0x46,0x2D],t:'pdf'},{s:[0x50,0x4B,3,4],t:'zip'},{s:[0x52,0x49,0x46,0x46],t:'riff'},{s:[0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1],t:'ole'},{s:[0x49,0x44,0x33],t:'mp3'},{s:[0x66,0x74,0x79,0x70],t:'mp4',pre:4},{s:[0xFF,0xFB],t:'mp3raw'},{s:[0xFF,0xFA],t:'mp3raw'},{s:[0xFF,0xF3],t:'mp3raw'},{s:[0xFF,0xF2],t:'mp3raw'},{s:[0xFF,0xE3],t:'mp3raw'},{s:[0xFF,0xE2],t:'mp3raw'},{s:[0x37,0x7A,0xBC,0xAF,0x27,0x1C],t:'7z'},{s:[0x52,0x61,0x72,0x21,0x1A,0x07],t:'rar'},{s:[0x53,0x51,0x4C,0x69,0x74,0x65],t:'sqlite'},{s:[0x1A,0x45,0xDF,0xA3],t:'ebml'},{s:[0x4F,0x67,0x67,0x53],t:'ogg'},{s:[0x49,0x49,0x2A,0x00],t:'tiff'},{s:[0x4D,0x4D,0x00,0x2A],t:'tiff'},{s:[0x7B,0x5C,0x72,0x74,0x66],t:'rtf'}];
+const DISP=new Map();SIGS.forEach(s=>{if(!DISP.has(s.s[0]))DISP.set(s.s[0],[]);DISP.get(s.s[0]).push(s);});
+async function extract(G,pre,t,cap){const base=G-pre,left=src.size-base;const steps=[...new Set([262144,2097152,16777216,cap].filter(v=>v<=cap))].sort((a,b)=>a-b);let u=new Uint8Array(0),res='more';
+for(const s of steps){if(S.cancel)break;const want=Math.min(s,left);if(want>u.length){const add=await src.read(base+u.length,want-u.length);u=concat([u,add]);}res=parse(t,u,cap);if(res!=='more')break;if(u.length>=Math.min(cap,left)){res={size:u.length,ext:'bin',mime:'application/octet-stream',note:'обрезан по лимиту'};break;}}
+if(res==='more')res={size:u.length,ext:'bin',mime:'application/octet-stream',note:'обрезан по лимиту'};
+if(!res||res.size<64)return null;return{off:base,size:res.size,ext:res.ext,mime:res.mime,note:res.note};}
+
+/* ===== carving ===== */
+$('btnCarve').onclick=()=>runOp(async()=>{maxFiles=parseInt($('maxFiles').value)||20000;const cap=(+$('capSel').value)*1048576;const start=Math.max(0,(+$('carveStart').value||0)*1048576);let end=(+$('carveEnd').value||0)*1048576;if(!end||end>src.size)end=src.size;if(start>=end)throw new Error('неверный диапазон');const CH=1048576,OV=16;let lastEnd=start,found=0;const t0=performance.now();let ui=0;log(`Carving: ${fmtSize(start)} → ${fmtSize(end)}, лимит ${fmtSize(cap)}…`,'log-info');
+for(let off=start;off<end;){if(S.cancel){log('Отменено.','log-warn');break;}if(results.length>=maxFiles){log('Лимит файлов.','log-warn');break;}const buf=await src.read(off,Math.min(CH,end-off));if(!buf.length)break;
+for(let i=0;i<buf.length;i++){if(results.length>=maxFiles)break;const list=DISP.get(buf[i]);if(!list)continue;const G=off+i;if(G<lastEnd)continue;
+for(const sg of list){let ok=true;for(let k=1;k<sg.s.length;k++){if(buf[i+k]!==sg.s[k]){ok=false;break;}}if(!ok)continue;const pre=sg.pre||0,base=G-pre;if(base<0)continue;if(sg.t==='mp4'&&(i<4||be32(buf,i-4)<8))continue;
+const r=await extract(G,pre,sg.t,cap);if(r){r.kind='carve';addResult(r);found++;lastEnd=r.ext==='bin'?r.off+64:r.off+r.size;if(found<=20||found%100===0)log(`Найден ${r.ext}: ${fmtSize(r.size)} @ ${fmtSize(r.off)}`,'log-ok');}break;}}
+off+=Math.max(1,buf.length-OV);const now=performance.now();if(now-ui>250){ui=now;const done=off-start,sp=done/((now-t0)/1000);setProgress(done/(end-start)*100,`${(done/(end-start)*100).toFixed(1)}% · ${fmtSize(sp)}/с · осталось ~${fmtTime(sp>0?(end-off)/sp:0)} · найдено: ${found} · бэдов: ${S.bad}`);}}
+setProgress(100,`Готово: ${found} файлов${S.bad?' · бэдов '+S.bad:''}`);log(`Carving завершён: ${found}.`,found?'log-ok':'log-warn');if(!found)log('Пусто? Данные могли быть занулены (полный формат/trim) или диапазон неверен.','log-warn');});
+
+/* ===== имена: FAT16/32 ===== */
+const chk11=n=>{let s=0;for(let i=0;i<11;i++)s=(((s&1)<<7)+(s>>1))+n[i]&255;return s;};
+function matchSig(ext,h){const M={jpg:[0xFF,0xD8,0xFF],jpeg:[0xFF,0xD8,0xFF],png:[0x89,0x50,0x4E,0x47],gif:[0x47,0x49,0x46],bmp:[0x42,0x4D],pdf:[0x25,0x50,0x44,0x46],zip:[0x50,0x4B],docx:[0x50,0x4B],xlsx:[0x50,0x4B],pptx:[0x50,0x4B],apk:[0x50,0x4B],odt:[0x50,0x4B],ods:[0x50,0x4B],odp:[0x50,0x4B],epub:[0x50,0x4B],jar:[0x50,0x4B],wav:[0x52,0x49,0x46,0x46],avi:[0x52,0x49,0x46,0x46],webp:[0x52,0x49,0x46,0x46],doc:[0xD0,0xCF,0x11,0xE0],xls:[0xD0,0xCF,0x11,0xE0],ppt:[0xD0,0xCF,0x11,0xE0],'7z':[0x37,0x7A,0xBC,0xAF],rar:[0x52,0x61,0x72,0x21],sqlite:[0x53,0x51,0x4C,0x69],mkv:[0x1A,0x45,0xDF,0xA3],webm:[0x1A,0x45,0xDF,0xA3],ogg:[0x4F,0x67,0x67,0x53],cr2:[0x49,0x49,0x2A,0x00],rtf:[0x7B,0x5C,0x72,0x74]};
+if(ext==='mp3')return str(h,0,3)==='ID3'||(h[0]===0xFF&&(h[1]&0xE0)===0xE0);
+if(['mp4','mov','m4a','heic','3gp'].includes(ext))return str(h,4,4)==='ftyp';
+if(ext==='tiff')return(h[0]===0x49&&h[1]===0x49&&h[2]===0x2A)||(h[0]===0x4D&&h[1]===0x4D&&h[3]===0x2A);
+const s=M[ext];return s?s.every((b,i)=>h[i]===b):false;}
+async function namedFAT(P){const b=await src.read(P.off,512);if(b.length<512)throw new Error('BPB не читается');const bs=le16(b,11),spc=b[13],rsvd=le16(b,14),nf=b[16],rootEnt=le16(b,17),fatSz=le16(b,22)||le32(b,36),totSec=le16(b,19)||le32(b,32);if(![512,1024,2048,4096].includes(bs)||!spc||!nf)throw new Error('BPB повреждён — carving');const rootSec=Math.ceil(rootEnt*32/bs),dataSec=totSec-(rsvd+nf*fatSz+rootSec),clusN=Math.floor(dataSec/spc),fat32=clusN>=65525;if(clusN<4085)throw new Error('FAT12 — carving');const fatOff=P.off+rsvd*bs,rootOff=fatOff+nf*fatSz*bs,dataOff=rootOff+rootSec*bs,cb=spc*bs,clusOff=c=>dataOff+(c-2)*cb,pages=new Map();
+const fatRaw=async c=>{if(c<2||c>clusN+1)return -1;const w=fat32?4:2,bo=c*w,pg=Math.floor(bo/4096);let p=pages.get(pg);if(!p){p=await src.read(fatOff+pg*4096,4096);pages.set(pg,p);if(pages.size>4096)pages.delete(pages.keys().next().value);}const o=bo-pg*4096;if(o+w>p.length)return -1;return fat32?le32(p,o)&0x0FFFFFFF:le16(p,o);};
+const fatNext=async c=>{const v=await fatRaw(c);return v>=(fat32?0x0FFFFFF8:0xFFF8)||v<2?-2:v;};
+const chain=async(st,maxB)=>{const out=[];let c=st,tot=0,g=0;while(c>=2&&tot<maxB&&g++<100000){out.push(c);tot+=cb;c=await fatNext(c);}return out;};
+const dirLive=async c=>{const a=[];for(const x of await chain(c,8388608))a.push(await src.read(clusOff(x),cb));return concat(a);};
+const occupied=async(st,size)=>{const nCl=Math.ceil(size/cb);const idx=[0,1,2,nCl>>1,nCl-1].filter((v,i,a)=>v>=0&&v<nCl&&a.indexOf(v)===i);for(const i of idx){const v=await fatRaw(st+i);if(v>0)return true;}return false;};
+const visited=new Set();let dirs=0,added=0;const live=$('showLive').checked,deep=$('deepScan').checked;
+const walk=async(u,path,depth)=>{if(depth>12||dirs>600||added>=maxFiles||S.cancel)return;dirs++;let lfn=[];
+for(let o=0;o+32<=u.length;o+=32){const e=u.subarray(o,o+32);
+if(e[0]===0){if(!deep)break;lfn=[];continue;}
+const attr=e[11];if(attr&0xC0){lfn=[];continue;}
+if((attr&0x0F)===0x0F){let s='';for(const[st,ln]of[[1,5],[14,6],[28,2]])for(let i=0;i<ln;i++){const c=le16(e,st+i*2);if(c===0||c===0xFFFF)break;s+=String.fromCharCode(c);}lfn.push({chk:e[13],s});continue;}
+if(attr&0x08){lfn=[];continue;}
+const del=e[0]===0xE5,n11=e.subarray(0,11);let chk=chk11(n11);
+if(del&&lfn.length){const want=new Set(lfn.map(x=>x.chk));for(let bb=1;bb<256;bb++){if(bb===0xE5)continue;let s=bb;for(let i=1;i<11;i++)s=(((s&1)<<7)+(s>>1))+n11[i]&255;if(want.has(s)){n11[0]=bb;chk=s;break;}}}
+let name;const lp=lfn.filter(x=>x.chk===chk).reverse().map(x=>x.s).join('');
+if(lp)name=lp;else{let base=dec866.decode(n11.subarray(0,8)).trim(),ext=dec866.decode(n11.subarray(8,11)).trim();if(base==='.'||base==='..'){lfn=[];continue;}if(e[12]&0x08)base=base.toLowerCase();if(e[12]&0x10)ext=ext.toLowerCase();const first=del?'_':(e[0]===0x05?'\u00E5':String.fromCharCode(e[0]));name=first+base.slice(1)+(ext?'.'+ext:'');}
+lfn=[];const start=(le16(e,20)<<16)|le16(e,26),size=le32(e,28),mtime=dosDT(le16(e,22),le16(e,24));
+if(start<2||start>clusN+1)continue;
+if(attr&0x10){if(!visited.has(start)){visited.add(start);let d2;if(del){const a=[];const nC=deep?8:1;for(let i=0;i<nC;i++)a.push(await src.read(clusOff(start+i),cb));d2=concat(a);}else d2=await dirLive(start);if(d2.length>=32)await walk(d2,path+name+'/',depth+1);}continue;}
+if(!del&&!live)continue;if(!size)continue;
+const off=clusOff(start),head=await src.read(off,16),ext=(name.split('.').pop()||'').toLowerCase(),ok=matchSig(ext,head),zero=head.every(x=>x===0);
+let conf=del?(zero?'bad':ok?'ok':'warn'):'ok',note=del?(zero?'начало занулено':ok?'сигнатура совпала':'проверить'):'существующий (цепочка FAT)';
+if(del&&!zero&&await occupied(start,size)){conf='bad';note='кластеры заняты другими данными — вероятно перезаписан';}
+const r={kind:'fs',fs:fat32?'FAT32':'FAT16',name:path+name,size,ext:ext||'bin',mime:mimeOf(ext),deleted:del,off,note,conf,mtime};
+if(!del){r.clusters=await chain(start,size+cb);r.base=dataOff-2*cb;r.cb=cb;}
+addResult(r);added++;
+if(added%500===0)setProgress(Math.min(99,added/maxFiles*100),`FAT: каталогов ${dirs}, файлов ${added}`);}};
+if(fat32)await walk(await dirLive(le32(b,44)),'',0);else await walk(await src.read(rootOff,rootSec*bs),'',0);
+log(`${fat32?'FAT32':'FAT16'}: каталогов ${dirs}, файлов ${added}.`,'log-ok');}
+
+/* ===== exFAT ===== */
+async function namedExFAT(P){const b=await src.read(P.off,512);if(str(b,3,8)!=='EXFAT   ')throw new Error('не exFAT');const bps=1<<b[108],spc=1<<b[109],fatOff=P.off+le32(b,80)*bps,heapOff=P.off+le32(b,88)*bps,root=le32(b,96),cb=spc*bps,clusOff=c=>heapOff+(c-2)*cb,pages=new Map();
+const fatRaw=async c=>{if(c<2)return -1;const bo=c*4,pg=Math.floor(bo/4096);let p=pages.get(pg);if(!p){p=await src.read(fatOff+pg*4096,4096);pages.set(pg,p);if(pages.size>4096)pages.delete(pages.keys().next().value);}const o=bo-pg*4096;if(o+4>p.length)return -1;return le32(p,o);};
+const fatNext=async c=>{const v=await fatRaw(c);return v>=0xFFFFFFF8||v<2?-2:v;};
+const occupied=async(st,size)=>{const nCl=Math.ceil(size/cb);const idx=[0,1,2,nCl>>1,nCl-1].filter((v,i,a)=>v>=0&&v<nCl&&a.indexOf(v)===i);for(const i of idx){const v=await fatRaw(st+i);if(v>0)return true;}return false;};
+const dirBytes=async(c,size,live)=>{if(!live){const n=Math.min(Math.ceil(size/cb)||1,2048),a=[];for(let i=0;i<n;i++)a.push(await src.read(clusOff(c+i),cb));return concat(a);}const a=[];let cur=c,tot=0,g=0;while(cur>=2&&tot<8388608&&g++<100000){a.push(await src.read(clusOff(cur),cb));tot+=cb;cur=await fatNext(cur);}return concat(a);};
+const visited=new Set();let dirs=0,added=0;const live=$('showLive').checked,deep=$('deepScan').checked;
+const walk=async(u,path,depth)=>{if(depth>12||dirs>600||added>=maxFiles||S.cancel)return;dirs++;
+for(let o=0;o+32<=u.length;){const t=u[o];
+if(t===0){if(!deep)break;o+=32;continue;}
+if(t===0x85||t===0x05){const del=t===0x05,sec=u[o+1],attr=le16(u,o+4),ts=le32(u,o+8),mtime=dosDT(ts&0xFFFF,ts>>>16);let st=o+32,stream=null,names=[];
+for(let k=0;k<sec&&st+32<=u.length;k++,st+=32){const tt=u[st];if(tt===0xC0||tt===0x40)stream={noFat:u[st+1]&2,nameLen:u[st+3],clus:le32(u,st+20),len:le64(u,st+24)};else if(tt===0xC1||tt===0x41){let s='';for(let i=0;i<15;i++){const c=le16(u,st+2+i*2);if(!c)break;s+=String.fromCharCode(c);}names.push(s);}}
+o=st;if(!stream||stream.clus<2||!stream.len)continue;const name=names.join('').slice(0,stream.nameLen)||('file_'+stream.clus);
+if(attr&0x10){if(!visited.has(stream.clus)){visited.add(stream.clus);await walk(await dirBytes(stream.clus,stream.len,!del),path+name+'/',depth+1);}continue;}
+if(!del&&!live)continue;if(stream.len>8589934592)continue;
+const off=clusOff(stream.clus),head=await src.read(off,16),ext=(name.split('.').pop()||'').toLowerCase(),ok=matchSig(ext,head),zero=head.every(x=>x===0);
+let conf=del?(zero?'bad':ok?'ok':'warn'):'ok',note=del?(zero?'начало занулено':ok?'сигнатура совпала':'проверить'):'существующий';
+if(del&&!zero&&await occupied(stream.clus,stream.len)){conf='bad';note='кластеры заняты — вероятно перезаписан';}
+const r={kind:'fs',fs:'exFAT',name:path+name,size:stream.len,ext:ext||'bin',mime:mimeOf(ext),deleted:del,off,note,conf,mtime};
+if(!del&&!stream.noFat){const cl=[];let cur=stream.clus,tot=0,g=0;while(cur>=2&&tot<stream.len&&g++<100000){cl.push(cur);tot+=cb;cur=await fatNext(cur);}r.clusters=cl;r.base=heapOff-2*cb;r.cb=cb;}
+addResult(r);added++;continue;}
+o+=32;}};
+await walk(await dirBytes(root,cb,true),'',0);log(`exFAT: каталогов ${dirs}, файлов ${added}.`,'log-ok');}
+
+/* ===== NTFS MFT ===== */
+function fixup(rec,ss){const uo=le16(rec,4),uc=le16(rec,6);if(uc<1||uo+uc*2>rec.length)return rec;for(let i=1;i<uc;i++){const off=i*ss-2,sv=uo+i*2;if(off+2<=rec.length&&sv+2<=rec.length){rec[off]=rec[sv];rec[off+1]=rec[sv+1];}}return rec;}
+function parseRuns(u,start){const runs=[];let o=start,lc=0;while(o<u.length){const h=u[o++];if(!h)break;const lnSz=h&15,offSz=h>>4;if(!lnSz||lnSz>8||offSz>8||o+lnSz+offSz>u.length)break;let len=0;for(let i=0;i<lnSz;i++)len+=u[o+i]*256**i;o+=lnSz;if(!offSz){runs.push({len,sparse:true});continue;}let d=0;for(let i=0;i<offSz;i++)d+=u[o+i]*256**i;if(u[o+offSz-1]&0x80)d-=256**offSz;o+=offSz;lc+=d;runs.push({len,lc,sparse:false});}return runs;}
+function parseMFT(rec,ss){fixup(rec,ss);if(str(rec,0,4)!=='FILE')return null;const flags=le16(rec,0x16),inUse=!!(flags&1),isDir=!!(flags&2),recNum=le32(rec,0x2C);let o=le16(rec,0x14),name=null,best=-1,parent=null,runs=null,size=0,inline=null,mtime=null,comp=false,enc=false;
+while(o+16<=rec.length){const t=le32(rec,o);if(t===0xFFFFFFFF)break;const ln=le32(rec,o+4);if(ln<16||o+ln>rec.length)break;const nr=rec[o+8];
+if(t===0x30&&!nr){const vo=le16(rec,o+20),cs=o+vo;if(cs+66<=rec.length){const p=le64(rec,cs)%281474976710656,nl=rec[cs+64],ns=rec[cs+65];if(cs+66+nl*2<=rec.length){let nm='';for(let i=0;i<nl;i++){const c=le16(rec,cs+66+i*2);if(!c)break;nm+=String.fromCharCode(c);}if(name===null||((ns===1||ns===3)&&best!==1&&best!==3)){name=nm;parent=p;best=ns;}}}}
+else if(t===0x10&&!nr){const vo=le16(rec,o+20);if(o+vo+16<=rec.length)mtime=ftDate(le64(rec,o+vo+8));}
+else if(t===0x80&&!rec[o+9]){const fl=le16(rec,o+12);comp=!!(fl&1);enc=!!(fl&0x4000);if(nr){size=le64(rec,o+0x30);const ro=le16(rec,o+0x20);runs=parseRuns(rec,o+ro);}else{size=le32(rec,o+16);const vo=le16(rec,o+20);inline=rec.slice(o+vo,o+vo+size);}}
+o+=ln;}
+if(name===null)return null;return{rec:recNum,name,parent,isDir,inUse,size,runs,inline,mtime,comp,enc};}
+function lznt1(u,limit){const parts=[];let p=0,out=0;
+while(p+2<=u.length&&out<limit){const h=u[p]|u[p+1]<<8;p+=2;if(!h)break;const end=Math.min(p+(h&0xFFF)+1,u.length);
+if(!(h&0x8000)){const n=Math.min(4096,u.length-p,limit-out);parts.push(u.slice(p,p+n));out+=n;p=end;continue;}
+const chunk=new Uint8Array(4096);let d=0;
+while(p<end){const fl=u[p++];for(let i=0;i<8&&p<end;i++){if(fl&(1<<i)){if(p+2>u.length)break;const t=u[p]|u[p+1]<<8;p+=2;let db=4;while((1<<db)<d)db++;const lb=16-db,disp=(t>>lb)+1,ln=(t&((1<<lb)-1))+3;for(let k=0;k<ln;k++){if(d-disp<0||d>=4096)break;chunk[d]=chunk[d-disp];d++;}}else{if(d<4096)chunk[d]=u[p];d++;p++;}}}
+const n=Math.min(d,limit-out);parts.push(chunk.slice(0,n));out+=n;}
+return concat(parts);}
+async function namedNTFS(P){const b=await src.read(P.off,512);if(str(b,3,8)!=='NTFS    ')throw new Error('не NTFS');const bs=le16(b,11),spc=b[13],cb=bs*spc;let v=b[0x40];if(v>127)v-=256;const recSize=v<0?1<<(-v):v*cb;if(recSize<512||recSize>4096)throw new Error('размер MFT записи');const mftLCN=le64(b,0x30),mirLCN=le64(b,0x38);
+let m0=parseMFT(await src.read(P.off+mftLCN*cb,recSize),bs);
+if(!m0||!m0.runs||!m0.runs.length){const mm=await src.read(P.off+mirLCN*cb,recSize).catch(()=>null);if(mm)m0=parseMFT(mm,bs);log('MFT повреждён — пробую $MFTMirr.','log-warn');}
+const mftRuns=(m0&&m0.runs&&m0.runs.length)?m0.runs:[{lc:mftLCN,len:Math.floor(P.len/cb),sparse:false}];
+const meta=new Map(),files=[];let bmp=null,processed=0,uiT=0;const CH=Math.max(1,Math.floor(1048576/recSize));const live=$('showLive').checked;
+const totalRec=mftRuns.reduce((s,r)=>s+(r.sparse?0:Math.floor(r.len*cb/recSize)),0)||1;
+for(const run of mftRuns){if(S.cancel)break;if(run.sparse)continue;const base=P.off+run.lc*cb,nRec=Math.floor(run.len*cb/recSize);
+for(let i=0;i<nRec;i+=CH){if(S.cancel)break;const cnt=Math.min(CH,nRec-i);const u=await src.read(base+i*recSize,cnt*recSize);
+for(let j=0;j<cnt;j++){const p=parseMFT(u.subarray(j*recSize,(j+1)*recSize),bs);processed++;if(!p)continue;const rn=p.rec;meta.set(rn,{name:p.name,parent:p.parent});
+if(rn===6)bmp={runs:p.runs,inline:p.inline,size:p.size};
+if(p.isDir||p.name.startsWith('$'))continue;if(!p.size||p.size>8589934592)continue;if(p.inUse&&!live)continue;
+if(files.length<200000)files.push({p,rn});}
+const now=performance.now();if(now-uiT>250){uiT=now;setProgress(processed/totalRec*95,`NTFS MFT: ${processed}/${totalRec} записей, файлов ${files.length}`);}}}
+const pathOf=rn=>{const parts=[];let cur=rn,g=0;const seen=new Set();while(meta.has(cur)&&!seen.has(cur)&&g++<24){seen.add(cur);const m=meta.get(cur);if(m.name!=='.')parts.push(m.name);cur=m.parent;}return parts.reverse().join('/');};
+const bitAt=async lcn=>{if(!bmp)return false;const byte=lcn>>>3;if(byte>=bmp.size)return false;let val=0;
+if(bmp.inline){val=bmp.inline[byte]||0;}
+else if(bmp.runs){let acc=0;for(const run of bmp.runs){const rl=run.len*cb;if(byte<acc+rl){if(!run.sparse){const u=await src.read(P.off+run.lc*cb+(byte-acc),1);val=u[0]||0;}break;}acc+=rl;}}
+return !!(val&(1<<(lcn&7)));};
+let added=0;
+for(const{p,rn}of files){if(added>=maxFiles||S.cancel)break;
+const ext=(p.name.split('.').pop()||'').toLowerCase();
+const firstRun=p.runs&&p.runs[0]&&!p.runs[0].sparse?p.runs[0]:null;const firstLc=firstRun?firstRun.lc:0;
+const head=p.inline?p.inline.subarray(0,16):await src.read(P.off+firstLc*cb,16).catch(()=>new Uint8Array(16));
+const ok=matchSig(ext,head),zero=head.every(x=>x===0);
+let conf=!p.inUse?(zero?'bad':ok?'ok':'warn'):'ok';
+let note=!p.inUse?(zero?'начало занулено':ok?'сигнатура совпала':'проверить'):'существующий';
+if(p.enc){conf='bad';note='зашифрован EFS — без ключа не восстановить';}
+else if(p.comp){note+=' · сжат NTFS (LZNT1) — распакуется при скачивании';}
+if(!p.inUse&&!zero&&!p.enc&&p.runs&&p.runs.length){const cls=[];let acc=0;for(const run of p.runs){if(!run.sparse)cls.push(run.lc);acc+=run.len;if(acc>64)break;}
+let busy=false;for(const lc of cls.slice(0,6)){if(await bitAt(lc)){busy=true;break;}}
+if(busy){conf='bad';note='кластеры помечены занятыми — вероятно перезаписан';}}
+addResult({kind:'fs',fs:'NTFS',name:pathOf(rn)||p.name,size:p.size,ext:ext||'bin',mime:mimeOf(ext),deleted:!p.inUse,partOff:P.off,cb,runs:p.runs,inline:p.inline,comp:p.comp,enc:p.enc,off:P.off+firstLc*cb,note,conf,mtime:p.mtime});added++;}
+log(`NTFS: записей ${processed}, файлов ${added}.`,'log-ok');}
+$('btnNamed').onclick=()=>runOp(async()=>{maxFiles=parseInt($('maxFiles').value)||20000;const P=parts[+$('partSelect').value||0];if(!P)throw new Error('раздел не выбран');log(`Имена: ${P.fs} @ ${fmtSize(P.off)}…`,'log-info');const t0=performance.now();if(P.fs==='exFAT')await namedExFAT(P);else if(P.fs==='NTFS')await namedNTFS(P);else if(P.fs.startsWith('FAT'))await namedFAT(P);else throw new Error('ФС не поддерживается: '+P.fs);setProgress(100,`Имена готовы за ${fmtTime((performance.now()-t0)/1000)}`);});
+
+/* ===== результаты: потоковое чтение ===== */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+const crcUpd=(c,u)=>{for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return c;};
+async function rawRuns(r){const a=[];for(const run of r.runs||[]){const n=run.len*r.cb;a.push(run.sparse?new Uint8Array(n):await src.read(r.partOff+run.lc*cb,n));}return concat(a);}
+async function streamResult(r,write,limit=Infinity){let crc=0xFFFFFFFF,total=0;
+const w=async u=>{if(!u.length||total>=limit)return;if(total+u.length>limit)u=u.subarray(0,limit-total);crc=crcUpd(crc,u);total+=u.length;await write(u);};
+if(r.inline){await w(r.inline.subarray(0,Math.min(r.size,r.inline.length)));}
+else if(r.comp){await w(lznt1(await rawRuns(r),r.size));}
+else if(r.clusters){let left=r.size;for(const c of r.clusters){if(left<=0||total>=limit)break;const n=Math.min(r.cb,left);await w(await src.read(r.base+c*r.cb,n));left-=n;}}
+else if(r.runs){let left=r.size;for(const run of r.runs){if(left<=0||total>=limit)break;let n=Math.min(run.len*r.cb,left);left-=n;
+if(run.sparse){while(n>0&&total<limit){const k=Math.min(n,1048576);await w(new Uint8Array(k));n-=k;}}
+else{let o=0;while(o<n&&total<limit){const k=Math.min(n-o,1048576);await w(await src.read(r.partOff+run.lc*cb+o,k));o+=k;}}}}
+else{let o=0;while(o<r.size&&total<limit){const n=Math.min(r.size-o,1048576);await w(await src.read(r.off+o,n));o+=n;}}
+return{size:total,crc:(crc^0xFFFFFFFF)>>>0};}
+async function readResult(r,limit=Infinity){const a=[];await streamResult(r,u=>{a.push(u);},limit);return concat(a);}
+async function hashResult(r){if(r.size>268435456)throw new Error('хеш доступен для файлов ≤256 МБ');const d=await readResult(r);const h=await crypto.subtle.digest('SHA-256',d);r.sha=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');return r.sha;}
+async function downloadResult(r){const name=sanitize(r.name);
+if('showSaveFilePicker'in window&&r.size>67108864){let h;try{h=await showSaveFilePicker({suggestedName:name});}catch(e){return;}const w=await h.createWritable();try{await streamResult(r,u=>w.write(u));}finally{await w.close().catch(()=>{});}}
+else{const d=await readResult(r);downloadBlob(new Blob([d],{type:r.mime||'application/octet-stream'}),name);}}
+
+/* ===== результаты: UI ===== */
+function addResult(r){const key=(r.off||0)+':'+r.size;const old=dedup.get(key);
+if(old){if(r.kind==='fs'&&old.kind==='carve'){Object.assign(old,r,{id:old.id});scheduleRender();}return;}
+dedup.set(key,r);r.id=++resIdx;if(!r.name)r.name=`carved_${String(r.id).padStart(5,'0')}.${r.ext}`;
+results.push(r);totSize+=r.size;extSet.add(r.ext);scheduleRender();}
+let renderT=0;
+function scheduleRender(){if(renderT)return;renderT=setTimeout(()=>{renderT=0;renderList();},150);}
+function filteredResults(){const v=$('typeFilter').value,q=$('search').value.trim().toLowerCase(),s=$('sortSel').value;
+let a=results.filter(r=>(!v||r.ext===v)&&(!q||r.name.toLowerCase().includes(q)));
+if(s==='name')a.sort((x,y)=>x.name.localeCompare(y.name));
+else if(s==='size')a.sort((x,y)=>y.size-x.size);
+else if(s==='type')a.sort((x,y)=>x.ext.localeCompare(y.ext)||x.off-y.off);
+else a.sort((x,y)=>x.off-y.off);
+return a;}
+function refreshFilter(){const sel=$('typeFilter'),cur=sel.value;if(sel.childElementCount===extSet.size+1&&[...extSet].every(e=>sel.querySelector(`option[value="${e}"]`)))return;sel.innerHTML='';const o0=document.createElement('option');o0.value='';o0.textContent='все';sel.appendChild(o0);for(const e of[...extSet].sort()){const o=document.createElement('option');o.value=e;o.textContent=e;sel.appendChild(o);}sel.value=cur;}
+function renderList(){const a=filteredResults();const g=$('results');g.innerHTML='';const f=document.createDocumentFragment();
+for(const r of a.slice(0,shown))f.appendChild(makeCard(r));
+g.appendChild(f);$('moreRow').hidden=a.length<=shown;
+$('resStat').textContent=`найдено: ${results.length} · ${fmtSize(totSize)} · показано: ${Math.min(shown,a.length)} из ${a.length} · бэдов: ${S.bad}`;
+refreshFilter();refresh();}
+function makeCard(r){const c=document.createElement('div');c.className='rc';c._r=r;
+const th=document.createElement('div');th.className='th';th.textContent=ICON[r.ext]||'📄';
+if(IMGEXT.includes(r.ext)&&r.size<=24*1048576)io.observe(c);
+const nm=document.createElement('div');nm.className='nm';nm.textContent=r.name;
+const mt=document.createElement('div');mt.className='mt';mt.textContent=`${fmtSize(r.size)} · @ ${fmtSize(r.off||0)}`+(r.mtime?' · '+r.mtime.toLocaleDateString('ru-RU'):'');
+const bd=document.createElement('div');const b=document.createElement('span');b.className='badge '+(r.conf==='bad'?'b-err':r.conf==='warn'?'b-warn':r.kind==='fs'?'b-info':'b-ok');b.textContent=r.kind==='fs'?(r.deleted?'удалён · ':'живой · ')+r.fs:(r.note==='обрезан по лимиту'?'обрезан':'carving');bd.appendChild(b);
+const nt=document.createElement('div');nt.className='mt';nt.textContent=(r.note||'')+(r.sha?' · sha ✓':'');
+const bt=document.createElement('div');bt.className='bt';
+const pv=document.createElement('button');pv.className='mini sec';pv.textContent='👁';pv.title='предпросмотр';pv.onclick=()=>preview(r);
+const dl=document.createElement('button');dl.className='mini';dl.textContent='💾';dl.title='скачать';dl.onclick=()=>runOp(()=>downloadResult(r));
+const hs=document.createElement('button');hs.className='mini sec';hs.textContent='#';hs.title='SHA-256';hs.onclick=()=>runOp(async()=>{const h=await hashResult(r);nt.textContent=(r.note||'')+' · sha256: '+h.slice(0,16)+'…';log('SHA-256 '+r.name+': '+h,'log-ok');});
+bt.append(pv,dl,hs);c.append(th,nm,mt,bd,nt,bt);return c;}
+const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting){const r=e.target._r;io.unobserve(e.target);queueThumb(r,e.target);}}},{rootMargin:'200px'});
+let thumbQ=[],thumbRun=0;
+function queueThumb(r,el){thumbQ.push({r,el});pumpThumb();}
+async function pumpThumb(){if(thumbRun)return;thumbRun=1;
+while(thumbQ.length){const{r,el}=thumbQ.shift();if(!el.isConnected)continue;
+try{const b=await readResult(r,262144);const url=URL.createObjectURL(new Blob([b],{type:r.mime}));const img=document.createElement('img');img.src=url;img.onload=()=>URL.revokeObjectURL(url);img.onerror=()=>URL.revokeObjectURL(url);const t=el.querySelector('.th');if(t){t.textContent='';t.appendChild(img);}}catch(e){}
+await sleep(10);}thumbRun=0;}
+function clearResults(){results=[];dedup.clear();extSet.clear();totSize=0;shown=300;thumbQ=[];$('results').innerHTML='';renderList();}
+$('search').oninput=scheduleRender;$('typeFilter').onchange=scheduleRender;$('sortSel').onchange=scheduleRender;
+$('btnMore').onclick=()=>{shown+=300;renderList();};
+$('btnClearRes').onclick=clearResults;
+
+/* ===== предпросмотр ===== */
+function tryText(d){const u=d.subarray(0,65536);const cut=u.length>8?u.subarray(0,u.length-4):u;let s;
+try{s=new TextDecoder('utf-8',{fatal:true}).decode(cut);}catch(e){try{s=new TextDecoder('windows-1251').decode(cut);}catch(e2){return null;}}
+let ok=0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>=32||c===9||c===10||c===13)ok++;}
+return s.length&&ok/s.length>0.9?s:null;}
+function hexView(d){const n=Math.min(d.length,4096);let out='';
+for(let o=0;o<n;o+=16){let h='',a='';for(let i=0;i<16;i++){if(o+i<n){const b=d[o+i];h+=b.toString(16).padStart(2,'0')+' ';a+=(b>=32&&b<127)?String.fromCharCode(b):'.';}else h+='   ';}
+out+=o.toString(16).padStart(8,'0')+'  '+h+' '+a+'\n';}return out;}
+async function preview(r){$('pvTitle').textContent=r.name+' · '+fmtSize(r.size);$('pvBody').innerHTML='';
+try{const d=await readResult(r,67108864);const url=URL.createObjectURL(new Blob([d],{type:r.mime||'application/octet-stream'}));const e=r.ext;let el;
+if(IMGEXT.includes(e))el=document.createElement('img');
+else if(['mp4','mov','webm','3gp','mkv'].includes(e)){el=document.createElement('video');el.controls=true;}
+else if(e==='pdf')el=document.createElement('iframe');
+else if(['mp3','wav','m4a','ogg'].includes(e)){el=document.createElement('audio');el.controls=true;}
+else{URL.revokeObjectURL(url);const pre=document.createElement('pre');const txt=TEXT_EXT.includes(e)?tryText(d):null;pre.textContent=txt!==null?txt:hexView(d);$('pvBody').appendChild(pre);$('preview').classList.add('open');return;}
+el.src=url;$('pvBody').appendChild(el);$('preview').classList.add('open');$('preview').dataset.url=url;}
+catch(e){log('Ошибка предпросмотра: '+e.message,'log-err');}}
+$('pvClose').onclick=()=>{$('preview').classList.remove('open');URL.revokeObjectURL($('preview').dataset.url||'');$('pvBody').innerHTML='';};
+$('preview').addEventListener('click',e=>{if(e.target===$('preview'))$('pvClose').click();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('preview').classList.contains('open'))$('pvClose').click();});
+
+/* ===== ZIP / ZIP64 (потоковый) ===== */
+$('btnZip').onclick=()=>runOp(async()=>{const list=filteredResults();if(!list.length)return;
+const total=list.reduce((s,r)=>s+r.size,0);const useFS='showSaveFilePicker'in window;
+const need64=list.length>65000||total>4294967295||list.some(r=>r.size>4294967295);
+if(!useFS&&(total>734003200||need64))throw new Error('для такого объёма нужен Chrome/Edge по HTTPS (потоковая запись)');
+let writable=null;const rparts=[];let pos=0;const write=async u=>{if(writable)await writable.write(u);else rparts.push(u);pos+=u.length;};
+if(useFS){let h;try{h=await showSaveFilePicker({suggestedName:`recovered_${stamp()}.zip`,types:[{description:'ZIP',accept:{'application/zip':['.zip']}}]});}catch(e){log('Отменено.','log-info');return;}writable=await h.createWritable();}
+const enc=new TextEncoder(),central=[],used=new Set();const now=new Date();
+const dt=(now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1)&0xFFFF,dd=((now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate())&0xFFFF;
+const t0=performance.now();
+try{for(let i=0;i<list.length;i++){if(S.cancel)break;const r=list[i];
+let name=sanitize(r.name);if(used.has(name))name=i+'_'+name;used.add(name);
+const nb=enc.encode(name);const z64=r.size>4294967295;const off=pos;
+const lh=new Uint8Array(30+nb.length+(z64?20:0));const dv=new DataView(lh.buffer);
+dv.setUint32(0,0x04034b50,true);dv.setUint16(4,z64?45:20,true);dv.setUint16(6,0x0808,true);
+dv.setUint16(10,dt,true);dv.setUint16(12,dd,true);dv.setUint16(26,nb.length,true);dv.setUint16(28,z64?20:0,true);
+if(z64){dv.setUint32(18,0xFFFFFFFF,true);dv.setUint32(22,0xFFFFFFFF,true);const eo=30+nb.length;dv.setUint16(eo,1,true);dv.setUint16(eo+2,16,true);dv.setBigUint64(eo+4,BigInt(r.size),true);dv.setBigUint64(eo+12,BigInt(r.size),true);}
+lh.set(nb,30);await write(lh);
+const{size,crc}=await streamResult(r,write);
+const de=new Uint8Array(z64?24:16);const d2=new DataView(de.buffer);
+d2.setUint32(0,0x08074b50,true);d2.setUint32(4,crc,true);
+if(z64){d2.setBigUint64(8,BigInt(size),true);d2.setBigUint64(16,BigInt(size),true);}else{d2.setUint32(8,size,true);d2.setUint32(12,size,true);}
+await write(de);central.push({nb,crc,size,off,z64});
+setProgress(i/list.length*100,`zip: ${i+1}/${list.length} · ${fmtSize(pos/((performance.now()-t0)/1000))}/с`);}
+const cdStart=pos;
+for(const c of central){const needOff=c.off>4294967295;let exLen=0;if(c.z64)exLen+=16;if(needOff)exLen+=8;
+const ch=new Uint8Array(46+c.nb.length+(exLen?4+exLen:0));const dv=new DataView(ch.buffer);
+dv.setUint32(0,0x02014b50,true);dv.setUint16(4,45,true);dv.setUint16(6,(c.z64||needOff)?45:20,true);
+dv.setUint16(8,0x0808,true);dv.setUint16(12,dt,true);dv.setUint16(14,dd,true);dv.setUint32(16,c.crc,true);
+dv.setUint32(20,c.z64?0xFFFFFFFF:c.size,true);dv.setUint32(24,c.z64?0xFFFFFFFF:c.size,true);
+dv.setUint16(28,c.nb.length,true);dv.setUint16(30,exLen?4+exLen:0,true);dv.setUint32(42,needOff?0xFFFFFFFF:c.off,true);
+ch.set(c.nb,46);
+if(exLen){let eo=46+c.nb.length;dv.setUint16(eo,1,true);dv.setUint16(eo+2,exLen,true);eo+=4;
+if(c.z64){dv.setBigUint64(eo,BigInt(c.size),true);dv.setBigUint64(eo+8,BigInt(c.size),true);eo+=16;}
+if(needOff)dv.setBigUint64(eo,BigInt(c.off),true);}
+await write(ch);}
+const cdSize=pos-cdStart;const big=central.length>65535||cdStart>4294967295||cdSize>4294967295;
+if(big){const z=new Uint8Array(56);const d=new DataView(z.buffer);
+d.setUint32(0,0x06064b50,true);d.setBigUint64(4,44n,true);d.setUint16(12,45,true);d.setUint16(14,45,true);
+d.setBigUint64(24,BigInt(central.length),true);d.setBigUint64(32,BigInt(central.length),true);
+d.setBigUint64(40,BigInt(cdSize),true);d.setBigUint64(48,BigInt(cdStart),true);await write(z);
+const loc=new Uint8Array(20);const l=new DataView(loc.buffer);
+l.setUint32(0,0x07064b50,true);l.setBigUint64(8,BigInt(cdStart+cdSize),true);l.setUint32(16,1,true);await write(loc);}
+const eo=new Uint8Array(22);const e=new DataView(eo.buffer);
+e.setUint32(0,0x06054b50,true);e.setUint16(8,big?0xFFFF:central.length,true);e.setUint16(10,big?0xFFFF:central.length,true);
+e.setUint32(12,big?0xFFFFFFFF:cdSize,true);e.setUint32(16,big?0xFFFFFFFF:cdStart,true);await write(eo);}
+finally{if(writable)await writable.close().catch(()=>{});}
+if(!writable&&rparts.length)downloadBlob(new Blob(rparts,{type:'application/zip'}),`recovered_${stamp()}.zip`);
+log(`ZIP готов: ${central.length} файлов, ${fmtSize(pos)}.`,'log-ok');});
+
+/* ===== образ / отчёт ===== */
+$('btnImage').onclick=()=>runOp(async()=>{if(!src||src.kind!=='usb')throw new Error('только для usb');if(!('showSaveFilePicker'in window))throw new Error('нужен Chrome/Edge по HTTPS');let h;try{h=await showSaveFilePicker({suggestedName:`usb_full_${stamp()}.img`,types:[{description:'Образ',accept:{'application/octet-stream':['.img']}}]});}catch(e){log('Отменено.','log-info');return;}const w=await h.createWritable();const t0=performance.now();let off=0;try{while(off<src.size){if(S.cancel)break;const u=await src.read(off,1048576);if(!u.length)break;await w.write(u);off+=u.length;const sp=off/((performance.now()-t0)/1000);setProgress(off/src.size*100,`${(off/src.size*100).toFixed(1)}% · ${fmtSize(sp)}/с · бэдов: ${S.bad}`);}}finally{await w.close().catch(()=>{});}log(`Образ сохранён: ${fmtSize(off)} · бэд-диапазонов: ${badRanges.length}.`,'log-ok');});
+$('btnReport').onclick=()=>{const rows=results.map(r=>({name:r.name,ext:r.ext,size:r.size,off:r.off||0,kind:r.kind,fs:r.fs||'',deleted:!!r.deleted,conf:r.conf||'',note:r.note||'',mtime:r.mtime?r.mtime.toISOString():'',sha256:r.sha||''}));
+const meta={project:'anti-ii usb recovery',date:new Date().toISOString(),source:src?src.label:'—',sourceSize:src?src.size:0,found:results.length,badSectors:S.bad,badRanges};
+const txt=['# anti-ii usb recovery report','# дата: '+new Date().toLocaleString('ru-RU'),'# источник: '+(src?src.label:'—'),'# найдено: '+results.length,'# бэд-секторов: '+S.bad+' (диапазонов: '+badRanges.length+')','','тип\tимя\tразмер\tсмещение\tметод\tудалён\tФС\tдата\tsha256',...rows.map(r=>`${r.ext}\t${r.name}\t${r.size}\t${r.off}\t${r.kind}\t${r.deleted?'да':'нет'}\t${r.fs}\t${r.mtime}\t${r.sha256}`)].join('\n');
+downloadBlob(new Blob([txt],{type:'text/plain;charset=utf-8'}),'recovery_report_'+stamp()+'.txt');
+downloadBlob(new Blob([JSON.stringify({meta,files:rows},null,2)],{type:'application/json'}),'recovery_report_'+stamp()+'.json');log('Отчёт сохранён (txt + json, включая карту бэдов).','log-ok');};
+
+/* ===== самотест ===== */
+$('btnSelfTest').onclick=()=>{let pass=0,fail=0;const t=(name,ok)=>{if(ok){pass++;log('✓ '+name,'log-ok');}else{fail++;log('✗ '+name,'log-err');}};
+try{const rec=new Uint8Array(1024);rec.set([0x46,0x49,0x4C,0x45]);rec[4]=48;rec[6]=3;rec[48]=0xAB;rec[49]=0xCD;rec[50]=0x11;rec[51]=0x22;rec[52]=0x33;rec[53]=0x44;rec[510]=0xAB;rec[511]=0xCD;rec[1022]=0xAB;rec[1023]=0xCD;fixup(rec,512);t('NTFS fixup (границы секторов)',rec[510]===0x11&&rec[511]===0x22&&rec[1022]===0x33&&rec[1023]===0x44);}catch(e){fail++;}
+try{const u=new Uint8Array([0x05,0x80,0x08,65,66,67,0x03,0x20]);t('LZNT1 backref',str(lznt1(u,100),0,9)==='ABCABCABC');}catch(e){fail++;}
+try{const n11=new TextEncoder().encode('TEST    TXT');const chk=chk11(n11);const del=new Uint8Array(n11);del[0]=0xE5;let got=-1;for(let b=1;b<256;b++){if(b===0xE5)continue;let s=b;for(let i=1;i<11;i++)s=(((s&1)<<7)+(s>>1))+del[i]&255;if(s===chk){got=b;break;}}t('FAT LFN: первый символ удалённого имени',got===n11[0]);}catch(e){fail++;}
+try{const u=new TextEncoder().encode('%PDF-1.4 aaa %%EOF\n%PDF-1.7 bbb %%EOF\n');t('PDF: не склеивает два файла',pdfEnd(u)===18);}catch(e){fail++;}
+try{const u=new Uint8Array(32);u.set([0x37,0x7A,0xBC,0xAF,0x27,0x1C,0,4]);const dv=new DataView(u.buffer);dv.setBigUint64(12,1000n,true);dv.setBigUint64(20,200n,true);t('7z: конец по next-header',z7End(u)===1232);}catch(e){fail++;}
+try{const u=new Uint8Array(32);u.set(new TextEncoder().encode('SQLite format 3\x00'));u[16]=0x10;u[21]=64;u[22]=32;u[23]=32;u[31]=10;t('SQLite: размер БД',sqliteEnd(u)===40960);}catch(e){fail++;}
+try{const ifd=new Uint8Array(2+24+4);const d=new DataView(ifd.buffer);d.setUint16(0,2,true);d.setUint16(2,273,true);d.setUint16(4,3,true);d.setUint32(6,1,true);d.setUint16(10,100,true);d.setUint16(14,279,true);d.setUint16(16,3,true);d.setUint32(18,1,true);d.setUint16(22,50,true);const u=new Uint8Array(150);u.set([0x49,0x49,0x2A,0]);u[4]=8;u.set(ifd,8);t('TIFF: конец по strip-ам',tiffEnd(u)===150);}catch(e){fail++;}
+log(`Самотест: ${pass} ок, ${fail} ошибок.`,fail?'log-err':'log-ok');};
+
+/* ===== сервис ===== */
+$('btnSaveLog').onclick=()=>downloadBlob(new Blob([logLines.join('\n')],{type:'text/plain;charset=utf-8'}),'recovery_log_'+stamp()+'.txt');
+$('btnClearLog').onclick=()=>{$('log').innerHTML='';logLines.length=0;setProgress(0,'');};
+$('btnCopy').onclick=async()=>{const n='8-920-227-56-76';try{await navigator.clipboard.writeText(n);}catch(e){const ta=document.createElement('textarea');ta.value=n;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e2){}ta.remove();}const b=$('btnCopy'),o=b.textContent;b.textContent='✅ скопировано';setTimeout(()=>b.textContent=o,2000);};
+if(!('usb'in navigator))log('WebUSB недоступен — откройте образ .img (работает везде).','log-warn');
+else{navigator.usb.getDevices().then(d=>{savedDevs=d.length;if(d.length)$('btnReconnect').textContent=`↻ переподключить (${d.length})`;refresh();}).catch(()=>{});navigator.usb.addEventListener('disconnect',e=>{if(S.dev&&e.device===S.dev){resetUsb();log('USB извлечён.','log-warn');}});}
+log('Готово. Порядок: 1) ничего не писать на флешку 2) снять образ 3) carving по сигнатурам 4) имена FAT/exFAT/NTFS. Режим: только чтение.','log-info');
+refresh();
+</script>
+</body>
+</html>
